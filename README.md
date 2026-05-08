@@ -1,10 +1,18 @@
-# Personal Portfolio
+
+<p align="center">
+  <img width="100%" src="https://capsule-render.vercel.app/api?type=waving&color=0:8A2BE2,100:FF69B4&height=220&section=header&text=Hola%20soy%20Ingrid&fontSize=40&fontColor=fff&animation=fadeIn"/>
+</p>
+
+<p align="center">
+  <img src="https://readme-typing-svg.herokuapp.com?color=8A2BE2&size=30&center=true&vCenter=true&width=700&lines=Desarrolladora+Full+Stack;Creando+soluciones+digitales" />
+</p>
 
 Portfolio web profesional desarrollado para presentar mis proyectos, experiencia y stack tecnológico como desarrolladora de software.
 
 ## Demo
 
-🔗 Live Site: https://web-developer-portfolio-git-main-ingridl23s-projects.vercel.app/
+🔗 Live Site: 
+https://web-developer-portfolio-vert.vercel.app/
 
 ---
 
@@ -101,4 +109,4 @@ Me interesa construir soluciones funcionales, escalables y visualmente atractiva
 ## Contacto
 
 - LinkedIn: https://ar.linkedin.com/in/ingrid-ledesma
-- Email: ingridledesma22@gmail.com
+- Email: devingrid2026@gmail.com

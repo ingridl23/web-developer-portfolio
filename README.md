@@ -109,4 +109,4 @@ Me interesa construir soluciones funcionales, escalables y visualmente atractiva
 ## Contacto
 
 - LinkedIn: https://ar.linkedin.com/in/ingrid-ledesma
-- Email: ingridledesma22@gmail.com
+- Email: devingrid2026@gmail.com

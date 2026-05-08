@@ -1,9 +1,9 @@
 
-[![Typing SVG](https://readme-typing-svg.herokuapp.com?color=F70000&size=35&center=true&vCenter=true&width=1000&lines=Hola%2C+soy+Ingrid;Desarrolladora+Full+Stack;Construyendo+proyectos)](https://git.io/typing-svg)
+<img width="100%" src="https://capsule-render.vercel.app/api?type=waving&color=0:8A2BE2,100:FF69B4&height=200&section=header&fontSize=40&fontColor=fff&animation=fadeIn"/>
+
+[![Typing SVG](https://readme-typing-svg.herokuapp.com?color=8A2BE2&size=35&center=true&vCenter=true&width=1000&lines=Hola%2C+soy+Ingrid;Desarrolladora+Full+Stack;Construyendo+proyectos)](https://git.io/typing-svg)
 
 
-
-<img width="100%" src="https://capsule-render.vercel.app/api?type=waving&color=0:8A2BE2,100:FF69B4&height=200&section=header&text=Ingrid%20Developer&fontSize=40&fontColor=fff&animation=fadeIn"/>
 Portfolio web profesional desarrollado para presentar mis proyectos, experiencia y stack tecnológico como desarrolladora de software.
 
 ## Demo

@@ -10,7 +10,7 @@ export async function POST(req: Request) {
 
     await resend.emails.send({
       from: "Web Portfolio <onboarding@resend.dev>",
-      to: "ingridledesma22@gmail.com",
+      to: "devingrid2026@gmail.com",
       subject: `Nuevo mensaje de ${name}`,
       html: `
         <h2>Alguien se contactó por tu portafolio web</h2>

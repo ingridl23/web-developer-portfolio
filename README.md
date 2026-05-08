@@ -4,7 +4,7 @@
 </p>
 
 <p align="center">
-  <img src="https://readme-typing-svg.herokuapp.com?color=8A2BE2&size=30&center=true&vCenter=true&width=700&lines=Desarrolladora+Full+Stack;Construyendo+proyectos" />
+  <img src="https://readme-typing-svg.herokuapp.com?color=8A2BE2&size=30&center=true&vCenter=true&width=700&lines=Desarrolladora+Full+Stack;Creando+soluciones+digitales" />
 </p>
 
 Portfolio web profesional desarrollado para presentar mis proyectos, experiencia y stack tecnológico como desarrolladora de software.

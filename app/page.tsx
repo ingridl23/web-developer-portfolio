@@ -49,9 +49,3 @@ const [projects, setProjects] = useState<Project[]>([]);
     </div>
   );
 }
-
-
-
-/**NEXT_PUBLIC_SUPABASE_URL=https://lausvlsprpvotypmejom.supabase.co
-NEXT_PUBLIC_SUPABASE_ANON_KEY=sb_publishable_zXMBOIcdCoJ23AKmcEa_jA_eE3DLc1f
-instalar npm  localmente cuando abra el proyecto en mi compu */

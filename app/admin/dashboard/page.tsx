@@ -145,29 +145,6 @@ useEffect(() => {
 }, []);
 
 
-/**
- * Dentro del submit ahora tenés:
-
-✔ valida que exista archivo
-✔ sube archivo a Storage
-✔ obtiene URL pública
-✔ guarda esa URL en la DB
-
- Esto es el flujo real de cualquier app moderna
-
- COSAS IMPORTANTES (no te olvides)
-1. Bucket creado
-
-En Supabase:
-
-nombre: projects
-público: 
- *
- * 
- */
-
-
-
 
   const handleChange = (
     e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>

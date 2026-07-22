@@ -7,7 +7,9 @@ import {
   Image as ImageIcon,
   Link as LinkIcon,
   LogOut,
+  Pencil,
   Plus,
+  Save,
   Type,
 } from "lucide-react";
 import { useRouter } from "next/navigation";
@@ -176,17 +178,61 @@ const handleSubmit = async (e: React.FormEvent) => {
   setIsSubmitting(true);
 
   try {
-    // 1. Validar imagen
-    if (!imageFile) {
-      alert("Subí una imagen");
-      setIsSubmitting(false);
+    // UPDATE
+    if (editingProject) {
+      const updatedFields: Partial<Project> = {
+        title: formData.title,
+        description: formData.description,
+        github_url: formData.github_url,
+        demo_url: formData.demo_url,
+      };
+
+      // Solo si hay nueva imagen
+      if (imageFile) {
+        const fileName = `${Date.now()}-${imageFile.name}`;
+        const { error: uploadError } = await supabase.storage
+          .from("projects")
+          .upload(fileName, imageFile);
+
+        if (uploadError) {
+          alert("Error subiendo nueva imagen");
+          return;
+        }
+
+        const { data } = supabase.storage
+          .from("projects")
+          .getPublicUrl(fileName);
+
+        updatedFields.image_url = data.publicUrl;
+        updatedFields.image_path = fileName;
+      }
+
+      const { error } = await supabase
+        .from("projects")
+        .update(updatedFields)
+        .eq("id", editingProject.id);
+
+      if (error) {
+        alert("Error al actualizar");
+      } else {
+        alert("Proyecto actualizado");
+        setEditingProject(null);
+        setFormData(initialFormData);
+        setImageFile(null);
+        await fetchProjects();
+      }
+
       return;
     }
 
-    // 2. Generar nombre único
+    // CREATE
+    if (!imageFile) {
+      alert("Subí una imagen");
+      return;
+    }
+
     const fileName = `${Date.now()}-${imageFile.name}`;
 
-    // 3. Subir imagen a Supabase Storage
     const { error: uploadError } = await supabase.storage
       .from("projects")
       .upload(fileName, imageFile);
@@ -194,97 +240,41 @@ const handleSubmit = async (e: React.FormEvent) => {
     if (uploadError) {
       console.log(uploadError);
       alert("Error al subir imagen");
-      setIsSubmitting(false);
       return;
     }
 
-    // 4. Obtener URL pública
     const { data: publicUrlData } = supabase.storage
       .from("projects")
       .getPublicUrl(fileName);
 
-    const imageUrl = publicUrlData.publicUrl;
-if (editingProject) {
-  // UPDATE
-
-const updatedFields: Partial<Project> = {
-    title: formData.title,
-    description: formData.description,
-    github_url: formData.github_url,
-    demo_url: formData.demo_url,
-  };
-
-  //  Solo si hay nueva imagen
-  if (imageFile) {
-    const fileName = `${Date.now()}-${imageFile.name}`;
- const { error: uploadError } = await supabase.storage
+    const { error: insertError } = await supabase
       .from("projects")
-      .upload(fileName, imageFile);
+      .insert([
+        {
+          title: formData.title,
+          description: formData.description,
+          image_url: publicUrlData.publicUrl,
+          image_path: fileName,
+          github_url: formData.github_url,
+          demo_url: formData.demo_url,
+        },
+      ]);
 
-    if (uploadError) {
-      alert("Error subiendo nueva imagen");
-      return;
+    if (insertError) {
+      console.log(insertError);
+      alert("Error al guardar proyecto");
+    } else {
+      alert("Proyecto creado 🚀");
+      setFormData(initialFormData);
+      setImageFile(null);
+      await fetchProjects();
     }
-
-    const { data } = supabase.storage
-      .from("projects")
-      .getPublicUrl(fileName);
-
-    updatedFields.image_url = data.publicUrl;
-    updatedFields.image_path = fileName;
-  }
-
- const { error } = await supabase
-    .from("projects")
-    .update(updatedFields)
-    .eq("id", editingProject.id);
-
-  if (error) {
-    alert("Error al actualizar");
-  } else {
-    alert("Proyecto actualizado");
-    setEditingProject(null);
-    setFormData(initialFormData);
-    setImageFile(null);
-    await fetchProjects();
-  }
-
-  return;
-
- 
-
-} else {
-  // CREATE
-  const { error: insertError } = await supabase
-    .from("projects")
-    .insert([
-      {
-        title: formData.title,
-        description: formData.description,
-        image_url: imageUrl,
-        image_path: fileName,
-        github_url: formData.github_url,
-        demo_url: formData.demo_url,
-      },
-    ]);
-
-  if (insertError) {
-    console.log(insertError);
-    alert("Error al guardar proyecto");
-  } else {
-    alert("Proyecto creado 🚀");
-    setFormData(initialFormData);
-    setImageFile(null);
-    await fetchProjects();
-  }
-}
-
   } catch (err) {
     console.log(err);
     alert("Error inesperado");
+  } finally {
+    setIsSubmitting(false);
   }
-
-  setIsSubmitting(false);
 };
   const handleLogout = async () => {
   await supabase.auth.signOut();
@@ -468,6 +458,7 @@ const handleDeleteTechnology = async (tech: Technology) => {
 
 const handleEdit = (project: Project) => {
   setEditingProject(project);
+  setImageFile(null);
   setFormData({
     title: project.title,
     description: project.description,
@@ -475,6 +466,7 @@ const handleEdit = (project: Project) => {
     github_url: project.github_url,
     demo_url: project.demo_url,
   });
+  window.scrollTo({ top: 0, behavior: "smooth" });
 };
 
 /******************************************************************************************************************* */
@@ -537,14 +529,20 @@ const handleEditTechnology = (tech: Technology) => {
           <div className="bg-card border border-border rounded-lg p-6">
             <div className="flex items-center gap-3 mb-6">
               <div className="p-2 bg-primary/10 rounded-lg">
-                <Plus className="w-5 h-5 text-primary" />
+                {editingProject ? (
+                  <Pencil className="w-5 h-5 text-primary" />
+                ) : (
+                  <Plus className="w-5 h-5 text-primary" />
+                )}
               </div>
               <div>
                 <h2 className="text-lg font-semibold text-foreground">
-                  Create New Project
+                  {editingProject ? "Edit Project" : "Create New Project"}
                 </h2>
                 <p className="text-sm text-muted-foreground">
-                  Add a new project to your portfolio
+                  {editingProject
+                    ? "Update the details of this project"
+                    : "Add a new project to your portfolio"}
                 </p>
               </div>
             </div>
@@ -592,21 +590,36 @@ const handleEditTechnology = (tech: Technology) => {
                 />
               </div>
 
-              {/* Image URL */}
+              {/* Image */}
               <div className="space-y-2">
                 <label
                   htmlFor="image_url"
                   className="flex items-center gap-2 text-sm font-medium text-foreground"
                 >
                   <ImageIcon className="w-4 h-4 text-muted-foreground" />
-                  Image URL
+                  Image
+                  {editingProject && " (dejar vacío para mantener la actual)"}
                 </label>
-             <input
-  type="file"
-  accept="image/*"
-  onChange={(e) => setImageFile(e.target.files?.[0] || null)}
-/>
 
+                {editingProject && !imageFile && formData.image_url && (
+                  <img
+                    src={formData.image_url}
+                    alt="Imagen actual del proyecto"
+                    className="w-32 h-32 object-cover rounded-lg border border-border"
+                  />
+                )}
+
+                <input
+                  id="image_url"
+                  type="file"
+                  accept="image/*"
+                  onChange={(e) => setImageFile(e.target.files?.[0] || null)}
+                  required={!editingProject}
+                />
+
+                {imageFile && (
+                  <p className="text-sm text-green-500">{imageFile.name}</p>
+                )}
               </div>
 
               {/* URLs Row */}
@@ -662,6 +675,11 @@ const handleEditTechnology = (tech: Technology) => {
               >
                 {isSubmitting ? (
                   <div className="w-5 h-5 border-2 border-primary-foreground/30 border-t-primary-foreground rounded-full animate-spin" />
+                ) : editingProject ? (
+                  <>
+                    <Save className="w-5 h-5" />
+                    Update Project
+                  </>
                 ) : (
                   <>
                     <Plus className="w-5 h-5" />
@@ -669,6 +687,20 @@ const handleEditTechnology = (tech: Technology) => {
                   </>
                 )}
               </motion.button>
+
+              {editingProject && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setEditingProject(null);
+                    setFormData(initialFormData);
+                    setImageFile(null);
+                  }}
+                  className="w-full border border-border rounded-lg py-3 text-foreground hover:bg-muted transition-colors"
+                >
+                  Cancelar edición
+                </button>
+              )}
             </form>
           </div>
 

@@ -16,6 +16,10 @@ interface Certificate {
   created_at: string;
 }
 
+// Con pocos certificados el loop del carrusel se nota como una simple duplicación,
+// así que por debajo de este umbral se muestra una grilla estática en su lugar.
+const MIN_FOR_TRAIN = 6;
+
 export function Certificates() {
   const ref = useRef(null);
   const isInView = useInView(ref, { once: true, margin: "-100px" });
@@ -40,7 +44,33 @@ export function Certificates() {
     fetchCertificates();
   }, []);
 
-  const track = [...certificates, ...certificates];
+  const useTrain = certificates.length >= MIN_FOR_TRAIN;
+  const track = useTrain ? [...certificates, ...certificates] : certificates;
+
+  const renderCard = (cert: Certificate, key: string) => (
+    <button
+      key={key}
+      onClick={() => setSelected(cert)}
+      className="group flex-shrink-0 w-64 text-left bg-card border border-border rounded-xl overflow-hidden hover:border-primary/50 transition-all duration-300 hover:glow-primary"
+    >
+      <div className="h-40 overflow-hidden bg-muted">
+        <img
+          src={cert.image_url}
+          alt={cert.title}
+          className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+        />
+      </div>
+
+      <div className="p-4">
+        <h3 className="font-semibold text-foreground truncate">
+          {cert.title}
+        </h3>
+        <p className="text-sm text-muted-foreground truncate">
+          {cert.issuer}
+        </p>
+      </div>
+    </button>
+  );
 
   return (
     <section id="certificates" className="py-20 px-4 relative overflow-hidden">
@@ -65,34 +95,19 @@ export function Certificates() {
         </motion.div>
 
         {certificates.length > 0 && (
-          <div className="group/track relative w-full overflow-hidden [mask-image:linear-gradient(to_right,transparent,black_5%,black_95%,transparent)]">
-            <div className="animate-certificate-train group-hover/track:[animation-play-state:paused] flex w-max gap-6">
-              {track.map((cert, index) => (
-                <button
-                  key={`${cert.id}-${index}`}
-                  onClick={() => setSelected(cert)}
-                  className="group flex-shrink-0 w-64 text-left bg-card border border-border rounded-xl overflow-hidden hover:border-primary/50 transition-all duration-300 hover:glow-primary"
-                >
-                  <div className="h-40 overflow-hidden bg-muted">
-                    <img
-                      src={cert.image_url}
-                      alt={cert.title}
-                      className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
-                    />
-                  </div>
-
-                  <div className="p-4">
-                    <h3 className="font-semibold text-foreground truncate">
-                      {cert.title}
-                    </h3>
-                    <p className="text-sm text-muted-foreground truncate">
-                      {cert.issuer}
-                    </p>
-                  </div>
-                </button>
-              ))}
+          useTrain ? (
+            <div className="group/track relative w-full overflow-hidden [mask-image:linear-gradient(to_right,transparent,black_5%,black_95%,transparent)]">
+              <div className="animate-certificate-train group-hover/track:[animation-play-state:paused] flex w-max gap-6">
+                {track.map((cert, index) =>
+                  renderCard(cert, `${cert.id}-${index}`)
+                )}
+              </div>
             </div>
-          </div>
+          ) : (
+            <div className="flex flex-wrap justify-center gap-6">
+              {certificates.map((cert) => renderCard(cert, String(cert.id)))}
+            </div>
+          )
         )}
       </div>
 

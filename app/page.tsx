@@ -1,5 +1,6 @@
 'use client'
 import { About } from "@/components/about";
+import { Certificates } from "@/components/certificates";
 import { Contact } from "@/components/contact";
 import { Footer } from "@/components/footer";
 import { Hero } from "@/components/hero";
@@ -42,6 +43,7 @@ const [projects, setProjects] = useState<Project[]>([]);
         <About />
         <Projects />
         <Technologies />
+        <Certificates />
         <Contact />
         <SocialLinks />
       </main>

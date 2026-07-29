@@ -68,7 +68,43 @@ const initial2FormData: TechnologyFormData = {
   image_url: "",
   image_path: "",
   type: "",
- 
+
+};
+
+
+//******************************************************************************* */
+//*************************** interfaces certificates data *********************** */
+/******************************************************************************* */
+interface CertificateFormData {
+  title: string;
+  issuer: string;
+  description: string;
+  issue_date: string;
+  credential_url: string;
+  image_url: string;
+  image_path: string;
+}
+
+interface Certificate {
+  id: number;
+  title: string;
+  issuer: string;
+  description: string;
+  issue_date: string;
+  credential_url: string;
+  image_url: string;
+  image_path: string;
+  created_at: string;
+}
+
+const initial3FormData: CertificateFormData = {
+  title: "",
+  issuer: "",
+  description: "",
+  issue_date: "",
+  credential_url: "",
+  image_url: "",
+  image_path: "",
 };
 
 
@@ -92,6 +128,16 @@ export default function AdminDashboardPage() {
   const [imageFileTech, setImageFileTech] = useState<File | null>(null);
   const [technologies, setTechnologies] = useState<Technology[]>([]);
   const [editingTechnology, setEditingTechnology] = useState<Technology | null>(null);
+
+//*********************************************************************** */
+//const y declaraciones para certificates  |  |  |
+//                                          v  v  v
+//************************************************************************* */
+  const [formDataCert, setFormDataCert] = useState<CertificateFormData>(initial3FormData);
+  const [isSubmittingCert, setIsSubmittingCert] = useState(false);
+  const [imageFileCert, setImageFileCert] = useState<File | null>(null);
+  const [certificates, setCertificates] = useState<Certificate[]>([]);
+  const [editingCertificate, setEditingCertificate] = useState<Certificate | null>(null);
 
 //************************************************************************* */
 const fetchProjects = async () => {
@@ -123,6 +169,20 @@ const fetchTechnologies = async () => {
 };
 
 
+/******************************************************************************* */
+//const fetchCertificates
+const fetchCertificates = async () => {
+  const { data, error } = await supabase
+    .from("certificates")
+    .select("*")
+    .order("created_at", { ascending: false });
+
+  if (error) {
+    console.log("ERROR FETCH:", error);
+  } else {
+    setCertificates(data);
+  }
+};
 
 
 
@@ -141,6 +201,7 @@ useEffect(() => {
 
     await fetchProjects();
     await fetchTechnologies();
+    await fetchCertificates();
   };
 
   init();
@@ -169,6 +230,19 @@ useEffect(() => {
   }));
 };
 
+  //************************************************************** */
+  //************* handleChange para certificates *********************
+
+  const handleChangeCert = (
+  e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>
+) => {
+  const { name, value } = e.target;
+
+  setFormDataCert((prev) => ({
+    ...prev,
+    [name]: value,
+  }));
+};
 
 
 /**************************************************************** */
@@ -392,6 +466,118 @@ const handleSubmitTechnology = async (e: React.FormEvent) => {
   }
 };
 
+/************************************************************************************* */
+/****************** handleSubmit para certificates ************************************ */
+//************************************************************************************ */
+const handleSubmitCertificate = async (e: React.FormEvent) => {
+  e.preventDefault();
+  setIsSubmittingCert(true);
+
+  try {
+    // UPDATE
+    if (editingCertificate) {
+      const updatedFields: Partial<Certificate> = {
+        title: formDataCert.title,
+        issuer: formDataCert.issuer,
+        description: formDataCert.description,
+        issue_date: formDataCert.issue_date,
+        credential_url: formDataCert.credential_url,
+      };
+
+      // nueva imagen opcional
+      if (imageFileCert) {
+        const fileName = `${Date.now()}-${imageFileCert.name}`;
+
+        const { error: uploadError } = await supabase.storage
+          .from("certificates")
+          .upload(fileName, imageFileCert);
+
+        if (uploadError) {
+          alert("Error subiendo nueva imagen");
+          return;
+        }
+
+        const { data } = supabase.storage
+          .from("certificates")
+          .getPublicUrl(fileName);
+
+        updatedFields.image_url = data.publicUrl;
+        updatedFields.image_path = fileName;
+      }
+
+      const { error } = await supabase
+        .from("certificates")
+        .update(updatedFields)
+        .eq("id", editingCertificate.id);
+
+      if (error) {
+        alert("Error actualizando certificado");
+      } else {
+        alert("Certificado actualizado");
+
+        setEditingCertificate(null);
+        setFormDataCert(initial3FormData);
+        setImageFileCert(null);
+
+        await fetchCertificates();
+      }
+
+      return;
+    }
+
+    // CREATE
+    if (!imageFileCert) {
+      alert("Subí una imagen");
+      return;
+    }
+
+    const fileName = `${Date.now()}-${imageFileCert.name}`;
+
+    const { error: uploadError } = await supabase.storage
+      .from("certificates")
+      .upload(fileName, imageFileCert, {
+        upsert: true,
+      });
+
+    if (uploadError) {
+      alert("Error subiendo imagen");
+      return;
+    }
+
+    const { data } = supabase.storage
+      .from("certificates")
+      .getPublicUrl(fileName);
+
+    const { error } = await supabase.from("certificates").insert([
+      {
+        title: formDataCert.title,
+        issuer: formDataCert.issuer,
+        description: formDataCert.description,
+        issue_date: formDataCert.issue_date || null,
+        credential_url: formDataCert.credential_url,
+        image_url: data.publicUrl,
+        image_path: fileName,
+      },
+    ]);
+
+    if (error) {
+      alert("Error guardando certificado");
+    } else {
+      alert("Certificado creado");
+
+      setFormDataCert(initial3FormData);
+      setImageFileCert(null);
+
+      await fetchCertificates();
+    }
+  } catch (error) {
+    console.log(error);
+    alert("Error inesperado");
+  } finally {
+    setIsSubmittingCert(false);
+  }
+};
+
 /************************************************************************************** */
 /************************************************************************************** */
 /************************************************************************************** */
@@ -448,7 +634,28 @@ const handleDeleteTechnology = async (tech: Technology) => {
   }
 };
 
+/****************************************************************************************************************** */
+//********************* handle para eliminar certificates ********************************************************* */
+const handleDeleteCertificate = async (cert: Certificate) => {
+  const confirmDelete = confirm("¿Eliminar certificado?");
+  if (!confirmDelete) return;
 
+  await supabase.storage
+    .from("certificates")
+    .remove([cert.image_path]);
+
+  const { error } = await supabase
+    .from("certificates")
+    .delete()
+    .eq("id", cert.id);
+
+  if (error) {
+    alert("Error eliminando");
+  } else {
+    alert("Certificado eliminado");
+    await fetchCertificates();
+  }
+};
 
 
 
@@ -482,6 +689,26 @@ const handleEditTechnology = (tech: Technology) => {
     image_path: tech.image_path,
     type: tech.type,
   });
+};
+
+/******************************************************************************************************************* */
+//********************************** handle update para certificates ************************************************ */
+//**************************************************************************************************************** */
+
+const handleEditCertificate = (cert: Certificate) => {
+  setEditingCertificate(cert);
+  setImageFileCert(null);
+
+  setFormDataCert({
+    title: cert.title,
+    issuer: cert.issuer,
+    description: cert.description,
+    issue_date: cert.issue_date ? cert.issue_date.slice(0, 10) : "",
+    credential_url: cert.credential_url,
+    image_url: cert.image_url,
+    image_path: cert.image_path,
+  });
+  window.scrollTo({ top: 0, behavior: "smooth" });
 };
 
 
@@ -846,6 +1073,142 @@ const handleEditTechnology = (tech: Technology) => {
 >
   Editar
 </button>
+    </div>
+  ))}
+</div>
+</div>
+
+
+<div className="bg-card border border-border rounded-lg p-6 mt-10">
+  <h2 className="text-lg font-semibold mb-4">
+    {editingCertificate ? "Update Certificate" : "Create Certificate"}
+  </h2>
+
+  <form onSubmit={handleSubmitCertificate} className="space-y-4">
+    <input
+      type="text"
+      name="title"
+      placeholder="Título del certificado"
+      value={formDataCert.title}
+      onChange={handleChangeCert}
+      className="w-full border rounded p-3"
+      required
+    />
+
+    <input
+      type="text"
+      name="issuer"
+      placeholder="Emitido por (ej: Coursera, Platzi)"
+      value={formDataCert.issuer}
+      onChange={handleChangeCert}
+      className="w-full border rounded p-3"
+    />
+
+    <textarea
+      name="description"
+      placeholder="Descripción"
+      value={formDataCert.description}
+      onChange={handleChangeCert}
+      rows={3}
+      className="w-full border rounded p-3 resize-none"
+    />
+
+    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+      <input
+        type="date"
+        name="issue_date"
+        value={formDataCert.issue_date}
+        onChange={handleChangeCert}
+        className="w-full border rounded p-3"
+      />
+
+      <input
+        type="url"
+        name="credential_url"
+        placeholder="URL de la credencial (opcional)"
+        value={formDataCert.credential_url}
+        onChange={handleChangeCert}
+        className="w-full border rounded p-3"
+      />
+    </div>
+
+    {editingCertificate && !imageFileCert && formDataCert.image_url && (
+      <img
+        src={formDataCert.image_url}
+        alt="Imagen actual del certificado"
+        className="w-32 h-32 object-cover rounded-lg border border-border"
+      />
+    )}
+
+    <input
+      type="file"
+      accept="image/*"
+      onChange={(e) => setImageFileCert(e.target.files?.[0] || null)}
+      required={!editingCertificate}
+    />
+
+    {imageFileCert && (
+      <p className="text-sm text-green-500">
+        {imageFileCert.name}
+      </p>
+    )}
+
+    <button
+      type="submit"
+      disabled={isSubmittingCert}
+      className="w-full bg-primary text-white p-3 rounded"
+    >
+      {isSubmittingCert
+        ? "Guardando..."
+        : editingCertificate
+        ? "Actualizar certificado"
+        : "Crear certificado"}
+    </button>
+
+    {editingCertificate && (
+      <button
+        type="button"
+        onClick={() => {
+          setEditingCertificate(null);
+          setFormDataCert(initial3FormData);
+          setImageFileCert(null);
+        }}
+        className="w-full border p-3 rounded mt-2"
+      >
+        Cancelar edición
+      </button>
+    )}
+  </form>
+</div>
+
+<div className="mt-10">
+  <h2 className="text-lg font-semibold mb-4">
+    Certificados creados
+  </h2>
+
+<div className="grid md:grid-cols-3 gap-4">
+  {certificates.map((cert) => (
+    <div key={cert.id} className="border rounded p-4 bg-card">
+      <img
+        src={cert.image_url}
+        className="w-full h-24 object-cover rounded"
+      />
+
+      <h3 className="font-semibold mt-2">{cert.title}</h3>
+      <p className="text-sm text-muted-foreground">{cert.issuer}</p>
+
+      <button
+        onClick={() => handleDeleteCertificate(cert)}
+        className="mt-3 px-3 py-2 rounded bg-red-500 text-white text-sm"
+      >
+        Eliminar
+      </button>
+      <button
+        onClick={() => handleEditCertificate(cert)}
+        className="mt-2 px-3 py-2 rounded bg-blue-500 text-white text-sm"
+      >
+        Editar
+      </button>
     </div>
   ))}
 </div>

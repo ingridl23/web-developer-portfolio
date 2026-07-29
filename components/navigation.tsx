@@ -9,6 +9,7 @@ const navItems = [
   { href: "#about", label: "Sobre Mi" },
   { href: "#projects", label: "Proyectos" },
   { href: "#technologies", label: "Tecnologias" },
+  { href: "#certificates", label: "Certificados" },
   { href: "#contact", label: "Contacto" },
 ];
 

@@ -139,6 +139,14 @@ export default function AdminDashboardPage() {
   const [certificates, setCertificates] = useState<Certificate[]>([]);
   const [editingCertificate, setEditingCertificate] = useState<Certificate | null>(null);
 
+//*********************************************************************** */
+//const y declaraciones para el curriculum (cv)  |  |  |
+//                                                v  v  v
+//************************************************************************* */
+  const [cvFile, setCvFile] = useState<File | null>(null);
+  const [isSubmittingCv, setIsSubmittingCv] = useState(false);
+  const cvUrl = supabase.storage.from("cv").getPublicUrl("curriculum.pdf").data.publicUrl;
+
 //************************************************************************* */
 const fetchProjects = async () => {
   const { data, error } = await supabase
@@ -584,6 +592,38 @@ const handleSubmitCertificate = async (e: React.FormEvent) => {
   }
 };
 
+/************************************************************************************* */
+/****************** handleSubmit para el curriculum (cv) ******************************* */
+//************************************************************************************ */
+const handleSubmitCv = async (e: React.FormEvent) => {
+  e.preventDefault();
+
+  if (!cvFile) {
+    alert("Subí un PDF");
+    return;
+  }
+
+  setIsSubmittingCv(true);
+
+  try {
+    const { error } = await supabase.storage
+      .from("cv")
+      .upload("curriculum.pdf", cvFile, { upsert: true });
+
+    if (error) {
+      alert("Error subiendo el CV");
+    } else {
+      alert("CV actualizado");
+      setCvFile(null);
+    }
+  } catch (error) {
+    console.log(error);
+    alert("Error inesperado");
+  } finally {
+    setIsSubmittingCv(false);
+  }
+};
+
 /************************************************************************************** */
 /************************************************************************************** */
 /************************************************************************************** */
@@ -753,6 +793,49 @@ const handleEditCertificate = (cert: Certificate) => {
 
       {/* Main Content */}
       <main className="max-w-4xl mx-auto px-4 py-8">
+        <div className="bg-card border border-border rounded-lg p-6 mb-10">
+          <div className="flex items-center gap-3 mb-6">
+            <div className="p-2 bg-secondary/10 rounded-lg">
+              <FileText className="w-5 h-5 text-secondary" />
+            </div>
+            <div>
+              <h2 className="text-lg font-semibold text-foreground">Currículum (CV)</h2>
+              <p className="text-sm text-muted-foreground">
+                Subí el PDF que aparece como descarga en el Hero del sitio
+              </p>
+            </div>
+          </div>
+
+          <a
+            href={cvUrl}
+            target="_blank"
+            className="inline-block text-sm text-secondary hover:underline mb-4"
+          >
+            Ver CV actual
+          </a>
+
+          <form onSubmit={handleSubmitCv} className="space-y-4">
+            <input
+              type="file"
+              accept="application/pdf"
+              onChange={(e) => setCvFile(e.target.files?.[0] || null)}
+              required
+            />
+
+            {cvFile && (
+              <p className="text-sm text-green-500">{cvFile.name}</p>
+            )}
+
+            <button
+              type="submit"
+              disabled={isSubmittingCv}
+              className="w-full bg-secondary text-white p-3 rounded"
+            >
+              {isSubmittingCv ? "Subiendo..." : "Actualizar CV"}
+            </button>
+          </form>
+        </div>
+
         <motion.div
           initial={{ opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}

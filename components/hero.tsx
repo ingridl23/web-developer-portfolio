@@ -1,10 +1,13 @@
 "use client";
 
+import { supabase } from "@/lib/supabaseClient";
 import { motion } from "framer-motion";
-import { ArrowDown, Code2, Sparkles } from "lucide-react";
+import { ArrowDown, Code2, Download, Sparkles } from "lucide-react";
 import { TypewriterText } from "./typewriter-text";
 
 export function Hero() {
+  const { data: cv } = supabase.storage.from("cv").getPublicUrl("curriculum.pdf");
+
   const scrollToProjects = () => {
     document.getElementById("projects")?.scrollIntoView({ behavior: "smooth" });
   };
@@ -90,6 +93,14 @@ export function Hero() {
           >
             Contacto
           </button>
+          <a
+            href={cv.publicUrl}
+            download
+            className="flex items-center justify-center gap-2 px-8 py-4 border-2 border-secondary rounded-full font-semibold text-secondary hover:bg-secondary hover:text-secondary-foreground transition-all duration-300 hover:scale-105 hover:glow-secondary"
+          >
+            <Download className="w-5 h-5" />
+            Descargar CV
+          </a>
         </motion.div>
 
         <motion.div

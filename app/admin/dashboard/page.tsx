@@ -511,6 +511,11 @@ const handleSubmitCertificate = async (e: React.FormEvent) => {
         .eq("id", editingCertificate.id);
 
       if (error) {
+        if (updatedFields.image_path) {
+          await supabase.storage
+            .from("certificates")
+            .remove([updatedFields.image_path]);
+        }
         alert("Error actualizando certificado");
       } else {
         alert("Certificado actualizado");
@@ -561,6 +566,7 @@ const handleSubmitCertificate = async (e: React.FormEvent) => {
     ]);
 
     if (error) {
+      await supabase.storage.from("certificates").remove([fileName]);
       alert("Error guardando certificado");
     } else {
       alert("Certificado creado");

@@ -25,9 +25,6 @@ export default function AdminLoginPage() {
     password,
   });
 
-  console.log("LOGIN DATA:", data);
-  console.log("LOGIN ERROR:", error);
-
   if (error) {
     alert(error.message);
   } else if (data.user) {
@@ -36,7 +33,6 @@ export default function AdminLoginPage() {
     //opcion 1
   //  router.push("/admin/dashboard");
   //opcion 2
-   console.log("REDIRECTING...");
   router.replace("/admin/dashboard");
 //utilizar la alternativa de route.replace nos = evita problemas de historial y suele ser más estable en auth flows.
   } else {

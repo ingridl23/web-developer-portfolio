@@ -1,15 +1,18 @@
 "use client";
 
 import { supabase } from "@/lib/supabaseClient";
-import { motion, useInView } from "framer-motion";
+import { getProjectImages, type Project } from "@/lib/projectImages";
+import { AnimatePresence, motion, useInView } from "framer-motion";
 import { Code2, ExternalLink } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
+import { ImageLightbox, ProjectImageCarousel } from "./project-gallery";
 
 export function Projects() {
   const ref = useRef(null);
   const isInView = useInView(ref, { once: true, margin: "-100px" });
 
-  const [projects, setProjects] = useState<any[]>([]);
+  const [projects, setProjects] = useState<Project[]>([]);
+  const [lightbox, setLightbox] = useState<{ project: Project; index: number } | null>(null);
 
   useEffect(() => {
     const fetchProjects = async () => {
@@ -21,7 +24,7 @@ export function Projects() {
       if (error) {
         console.log("ERROR FETCH:", error);
       } else {
-        setProjects(data);
+        setProjects(data || []);
       }
     };
 
@@ -51,15 +54,12 @@ export function Projects() {
               className="group relative"
             >
               <div className="relative bg-card border border-border rounded-2xl overflow-hidden">
-                
-                {/* Imagen */}
-                <div className="h-48">
-                  <img
-                    src={project.image_url}
-                    alt={project.title}
-                    className="w-full h-full object-cover"
-                  />
-                </div>
+                {/* Imágenes */}
+                <ProjectImageCarousel
+                  images={getProjectImages(project)}
+                  title={project.title}
+                  onOpen={(index) => setLightbox({ project, index })}
+                />
 
                 {/* Contenido */}
                 <div className="p-6">
@@ -73,23 +73,29 @@ export function Projects() {
 
                   {/* Botones */}
                   <div className="flex gap-4">
-                    <a
-                      href={project.demo_url}
-                      target="_blank"
-                      className="flex-1 flex items-center justify-center gap-2 px-4 py-2 bg-primary text-white rounded-lg text-sm"
-                    >
-                      <ExternalLink className="w-4 h-4" />
-                      Demo
-                    </a>
+                    {project.demo_url && (
+                      <a
+                        href={project.demo_url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="flex-1 flex items-center justify-center gap-2 px-4 py-2 bg-primary text-white rounded-lg text-sm"
+                      >
+                        <ExternalLink className="w-4 h-4" />
+                        Demo
+                      </a>
+                    )}
 
-                    <a
-                      href={project.github_url}
-                      target="_blank"
-                      className="flex-1 flex items-center justify-center gap-2 px-4 py-2 border rounded-lg text-sm"
-                    >
-                      <Code2 className="w-4 h-4" />
-                      Código
-                    </a>
+                    {project.github_url && (
+                      <a
+                        href={project.github_url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="flex-1 flex items-center justify-center gap-2 px-4 py-2 border rounded-lg text-sm"
+                      >
+                        <Code2 className="w-4 h-4" />
+                        Código
+                      </a>
+                    )}
                   </div>
                 </div>
               </div>
@@ -97,18 +103,17 @@ export function Projects() {
           ))}
         </div>
       </div>
+
+      <AnimatePresence>
+        {lightbox && (
+          <ImageLightbox
+            images={getProjectImages(lightbox.project)}
+            startIndex={lightbox.index}
+            title={lightbox.project.title}
+            onClose={() => setLightbox(null)}
+          />
+        )}
+      </AnimatePresence>
     </section>
   );
 }
-/**
- * En React:
-
-array.map(item => JSX)
-
- es lo que transforma datos → UI
-
-Sin eso:
-
-no hay render dinámico
-no hay datos reales
- */

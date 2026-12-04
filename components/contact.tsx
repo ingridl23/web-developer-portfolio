@@ -1,5 +1,4 @@
 "use client";
-import { supabase } from "@/lib/supabaseClient";
 import { motion, useInView } from "framer-motion";
 import { AlertCircle, CheckCircle, Mail, MessageSquare, Send, User } from "lucide-react";
 import { useRef, useState } from "react";
@@ -14,6 +13,9 @@ export function Contact() {
     email: "",
     message: "",
   });
+  const [errorMessage, setErrorMessage] = useState("");
+  // Honeypot: campo invisible para personas; si viene completo, es un bot.
+  const [website, setWebsite] = useState("");
 
  const handleSubmit = async (e: React.FormEvent) => {
   e.preventDefault();
@@ -24,33 +26,22 @@ export function Contact() {
   }
 
   setFormStatus("submitting");
+  setErrorMessage("");
 
   try {
-    const { error } = await supabase.from("contacts").insert([
-      {
-        name: formData.name,
-        email: formData.email,
-        message: formData.message,
-      },
-    ]);
-
-    if (error) throw error;
-
-  // enviar email
+    // El servidor valida, guarda el mensaje y envía el email
     const response = await fetch("/api/contact", {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
       },
-      body: JSON.stringify(formData),
+      body: JSON.stringify({ ...formData, website }),
     });
 
     if (!response.ok) {
-      throw new Error("Error enviando email");
+      const data = await response.json().catch(() => null);
+      throw new Error(data?.error || "Error enviando el mensaje");
     }
-
-
-
 
     setFormStatus("success");
 
@@ -66,11 +57,13 @@ export function Contact() {
 
   } catch (error) {
     console.error("Error enviando formulario:", error);
+    setErrorMessage(error instanceof Error ? error.message : "Error enviando el mensaje");
     setFormStatus("error");
 
     setTimeout(() => {
       setFormStatus("idle");
-    }, 3000);
+      setErrorMessage("");
+    }, 5000);
   }
 };
 
@@ -116,6 +109,20 @@ export function Contact() {
               className="relative bg-card border border-border rounded-2xl p-8 md:p-12"
             >
               <div className="space-y-6">
+                {/* Honeypot anti-spam: oculto para personas y lectores de pantalla */}
+                <div aria-hidden="true" className="absolute -left-[9999px] w-px h-px overflow-hidden">
+                  <label htmlFor="website">No completar este campo</label>
+                  <input
+                    type="text"
+                    id="website"
+                    name="website"
+                    tabIndex={-1}
+                    autoComplete="off"
+                    value={website}
+                    onChange={(e) => setWebsite(e.target.value)}
+                  />
+                </div>
+
                 {/* Name Field */}
                 <div className="relative">
                   <label
@@ -215,6 +222,12 @@ export function Contact() {
                     </>
                   )}
                 </motion.button>
+
+                {formStatus === "error" && errorMessage && (
+                  <p role="alert" className="text-sm text-center text-red-400">
+                    {errorMessage}
+                  </p>
+                )}
               </div>
             </form>
           </div>

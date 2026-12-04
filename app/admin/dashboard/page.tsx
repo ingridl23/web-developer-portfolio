@@ -133,6 +133,8 @@ export default function AdminDashboardPage() {
   const [imageFileTech, setImageFileTech] = useState<File | null>(null);
   const [technologies, setTechnologies] = useState<Technology[]>([]);
   const [editingTechnology, setEditingTechnology] = useState<Technology | null>(null);
+  // Se incrementa para reiniciar el <input type="file"> (que no se puede limpiar por estado)
+  const [fileInputResetTech, setFileInputResetTech] = useState(0);
 
 //*********************************************************************** */
 //const y declaraciones para certificates  |  |  |
@@ -143,6 +145,7 @@ export default function AdminDashboardPage() {
   const [imageFileCert, setImageFileCert] = useState<File | null>(null);
   const [certificates, setCertificates] = useState<Certificate[]>([]);
   const [editingCertificate, setEditingCertificate] = useState<Certificate | null>(null);
+  const [fileInputResetCert, setFileInputResetCert] = useState(0);
 
 //*********************************************************************** */
 //const y declaraciones para el curriculum (cv)  |  |  |
@@ -327,14 +330,25 @@ const handleSubmit = async (e: React.FormEvent) => {
 
     // 2. Armar la lista final (la primera es la portada)
     const images = [...keptImages, ...uploaded];
+
+    // Al editar, si no se agregó, quitó ni reordenó ninguna imagen, NO se mandan
+    // las columnas de imagen: así un cambio de texto nunca puede pisarlas.
+    const originalImages = editingProject ? getProjectImages(editingProject) : [];
+    const imagesChanged =
+      !editingProject ||
+      images.length !== originalImages.length ||
+      images.some((img, i) => img.path !== originalImages[i].path || img.url !== originalImages[i].url);
+
     const fields = {
       title: formData.title,
       description: formData.description,
-      github_url: formData.github_url,
-      demo_url: formData.demo_url,
-      images,
-      image_url: images[0].url,
-      image_path: images[0].path,
+      github_url: formData.github_url || null,
+      demo_url: formData.demo_url || null,
+      ...(imagesChanged && {
+        images,
+        image_url: images[0].url,
+        image_path: images[0].path,
+      }),
     };
 
     // 3. Guardar en la tabla
@@ -425,7 +439,7 @@ const handleSubmitTechnology = async (e: React.FormEvent) => {
 
         setEditingTechnology(null);
         setFormDataTech(initial2FormData);
-        setImageFileTech(null);
+        setImageFileTech(null); setFileInputResetTech((n) => n + 1);
 
         await fetchTechnologies();
       }
@@ -472,7 +486,7 @@ const handleSubmitTechnology = async (e: React.FormEvent) => {
       alert("Tecnología creada");
 
       setFormDataTech(initial2FormData);
-      setImageFileTech(null);
+      setImageFileTech(null); setFileInputResetTech((n) => n + 1);
 
       await fetchTechnologies();
     }
@@ -540,7 +554,7 @@ const handleSubmitCertificate = async (e: React.FormEvent) => {
 
         setEditingCertificate(null);
         setFormDataCert(initial3FormData);
-        setImageFileCert(null);
+        setImageFileCert(null); setFileInputResetCert((n) => n + 1);
 
         await fetchCertificates();
       }
@@ -590,7 +604,7 @@ const handleSubmitCertificate = async (e: React.FormEvent) => {
       alert("Certificado creado");
 
       setFormDataCert(initial3FormData);
-      setImageFileCert(null);
+      setImageFileCert(null); setFileInputResetCert((n) => n + 1);
 
       await fetchCertificates();
     }
@@ -720,12 +734,14 @@ const handleEdit = (project: Project) => {
   setImageFiles([]);
   setKeptImages(getProjectImages(project));
   setRemovedImages([]);
+  // `?? ""`: si un campo viene null de la base, el input deja de estar controlado
+  // por React y se queda mostrando el valor del proyecto anterior ("congelado").
   setFormData({
-    title: project.title,
-    description: project.description,
-    image_url: project.image_url,
-    github_url: project.github_url,
-    demo_url: project.demo_url,
+    title: project.title ?? "",
+    description: project.description ?? "",
+    image_url: project.image_url ?? "",
+    github_url: project.github_url ?? "",
+    demo_url: project.demo_url ?? "",
   });
   window.scrollTo({ top: 0, behavior: "smooth" });
 };
@@ -736,12 +752,14 @@ const handleEdit = (project: Project) => {
 
 const handleEditTechnology = (tech: Technology) => {
   setEditingTechnology(tech);
+  // Descartar un archivo elegido antes, para que no reemplace la imagen actual
+  setImageFileTech(null); setFileInputResetTech((n) => n + 1);
 
   setFormDataTech({
-    name: tech.name,
-    image_url: tech.image_url,
-    image_path: tech.image_path,
-    type: tech.type,
+    name: tech.name ?? "",
+    image_url: tech.image_url ?? "",
+    image_path: tech.image_path ?? "",
+    type: tech.type ?? "",
     description: tech.description ?? "",
   });
 };
@@ -752,16 +770,16 @@ const handleEditTechnology = (tech: Technology) => {
 
 const handleEditCertificate = (cert: Certificate) => {
   setEditingCertificate(cert);
-  setImageFileCert(null);
+  setImageFileCert(null); setFileInputResetCert((n) => n + 1);
 
   setFormDataCert({
-    title: cert.title,
-    issuer: cert.issuer,
-    description: cert.description,
+    title: cert.title ?? "",
+    issuer: cert.issuer ?? "",
+    description: cert.description ?? "",
     issue_date: cert.issue_date ? cert.issue_date.slice(0, 10) : "",
-    credential_url: cert.credential_url,
-    image_url: cert.image_url,
-    image_path: cert.image_path,
+    credential_url: cert.credential_url ?? "",
+    image_url: cert.image_url ?? "",
+    image_path: cert.image_path ?? "",
   });
   window.scrollTo({ top: 0, behavior: "smooth" });
 };
@@ -1131,12 +1149,26 @@ const handleEditCertificate = (cert: Certificate) => {
       </p>
     </div>
 
-   <input
-  type="file"
-  accept="image/*"
-  onChange={(e) => setImageFileTech(e.target.files?.[0] || null)}
-  required={!editingTechnology}
-/>
+    {editingTechnology && !imageFileTech && formDataTech.image_url && (
+      <div className="flex items-center gap-3">
+        <img
+          src={formDataTech.image_url}
+          alt="Imagen actual de la tecnología"
+          className="w-16 h-16 object-contain rounded-lg border border-border p-1"
+        />
+        <span className="text-xs text-muted-foreground">
+          Imagen actual (se mantiene si no elegís otra)
+        </span>
+      </div>
+    )}
+
+    <input
+      key={`tech-file-${editingTechnology?.id ?? "new"}-${fileInputResetTech}`}
+      type="file"
+      accept="image/*"
+      onChange={(e) => setImageFileTech(e.target.files?.[0] || null)}
+      required={!editingTechnology}
+    />
 
     {imageFileTech && (
       <p className="text-sm text-green-500">
@@ -1162,7 +1194,7 @@ const handleEditCertificate = (cert: Certificate) => {
     onClick={() => {
       setEditingTechnology(null);
       setFormDataTech(initial2FormData);
-      setImageFileTech(null);
+      setImageFileTech(null); setFileInputResetTech((n) => n + 1);
     }}
     className="w-full border p-3 rounded mt-2"
   >
@@ -1318,6 +1350,7 @@ const handleEditCertificate = (cert: Certificate) => {
     )}
 
     <input
+      key={`cert-file-${editingCertificate?.id ?? "new"}-${fileInputResetCert}`}
       type="file"
       accept="image/*"
       onChange={(e) => setImageFileCert(e.target.files?.[0] || null)}
@@ -1348,7 +1381,7 @@ const handleEditCertificate = (cert: Certificate) => {
         onClick={() => {
           setEditingCertificate(null);
           setFormDataCert(initial3FormData);
-          setImageFileCert(null);
+          setImageFileCert(null); setFileInputResetCert((n) => n + 1);
         }}
         className="w-full border p-3 rounded mt-2"
       >

@@ -4,6 +4,7 @@ import { supabase } from "@/lib/supabaseClient";
 import { AnimatePresence, motion, useInView } from "framer-motion";
 import { Award, ChevronLeft, ChevronRight, ExternalLink, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
+import { Portal } from "./portal";
 import { ZoomableImage } from "./zoomable-image";
 
 interface Certificate {
@@ -278,6 +279,7 @@ export function Certificates() {
         )}
       </div>
 
+      <Portal>
       <AnimatePresence>
         {selected && (
           <motion.div
@@ -285,43 +287,50 @@ export function Certificates() {
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             transition={{ duration: 0.2 }}
-            className="fixed inset-0 z-50 flex items-center justify-center bg-background/90 backdrop-blur-sm p-4"
+            className="fixed inset-0 z-100 flex items-center justify-center bg-background/90 backdrop-blur-sm p-3 md:p-6"
             onClick={() => setSelected(null)}
+            role="dialog"
+            aria-modal="true"
+            aria-label={selected.title}
           >
+            {/* Cerrar: fijo en la esquina de la pantalla, siempre visible */}
+            <button
+              onClick={() => setSelected(null)}
+              aria-label="Cerrar"
+              className="fixed top-3 right-3 md:top-5 md:right-5 z-10 p-2.5 rounded-full bg-card border border-border text-foreground shadow-lg hover:text-accent hover:border-accent/50 transition-colors"
+            >
+              <X className="w-6 h-6" />
+            </button>
+
             <motion.div
-              initial={{ opacity: 0, scale: 0.9, y: 20 }}
+              initial={{ opacity: 0, scale: 0.95, y: 20 }}
               animate={{ opacity: 1, scale: 1, y: 0 }}
-              exit={{ opacity: 0, scale: 0.9, y: 20 }}
+              exit={{ opacity: 0, scale: 0.95, y: 20 }}
               transition={{ duration: 0.25 }}
               onClick={(e) => e.stopPropagation()}
-              className="relative w-full max-w-4xl max-h-[92vh] overflow-y-auto bg-card border border-border rounded-2xl"
+              className="w-full max-w-6xl h-[88vh] flex flex-col md:flex-row bg-card border border-border rounded-2xl overflow-hidden"
             >
-              <button
-                onClick={() => setSelected(null)}
-                aria-label="Cerrar"
-                className="absolute top-4 right-4 z-10 p-2 rounded-full bg-background/80 border border-border text-foreground hover:text-accent transition-colors"
-              >
-                <X className="w-5 h-5" />
-              </button>
+              {/* Imagen: ocupa todo el espacio disponible; la lupa queda dentro del recuadro */}
+              <div className="relative flex-1 min-h-0 min-w-0 bg-muted">
+                <ZoomableImage
+                  src={selected.image_url}
+                  alt={selected.title}
+                  zoom={2.2}
+                  className="w-full h-full"
+                  imgClassName="object-contain"
+                />
+                <p className="pointer-events-none absolute bottom-2 left-1/2 -translate-x-1/2 px-3 py-1 rounded-full bg-background/80 text-xs text-muted-foreground whitespace-nowrap">
+                  Pasá el cursor (o tocá) para ampliar
+                </p>
+              </div>
 
-              <ZoomableImage
-                src={selected.image_url}
-                alt={selected.title}
-                zoom={2.2}
-                className="w-full h-[65vh] bg-muted"
-                imgClassName="object-contain"
-              />
-              <p className="px-6 pt-3 text-xs text-muted-foreground">
-                Pasá el cursor (o tocá) el certificado para ampliarlo y leerlo mejor.
-              </p>
-
-              <div className="p-6">
+              <div className="shrink-0 max-h-[35%] md:max-h-none md:w-80 overflow-y-auto border-t md:border-t-0 md:border-l border-border p-5 md:p-6">
                 <div className="flex items-center gap-2 mb-2 text-primary">
                   <Award className="w-5 h-5" />
                   <span className="text-sm font-medium">{selected.issuer}</span>
                 </div>
 
-                <h3 className="text-2xl font-bold text-foreground mb-2">
+                <h3 className="text-xl md:text-2xl font-bold text-foreground mb-2">
                   {selected.title}
                 </h3>
 
@@ -356,6 +365,7 @@ export function Certificates() {
           </motion.div>
         )}
       </AnimatePresence>
+      </Portal>
     </section>
   );
 }

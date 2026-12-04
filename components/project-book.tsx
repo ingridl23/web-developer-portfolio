@@ -15,6 +15,7 @@ import {
 } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { ImageLightbox, useAutoplay } from "./project-gallery";
+import { RemoteImage } from "./remote-image";
 
 const BOOK_AUTOPLAY_MS = 5000;
 const OPEN_DURATION = 0.7;
@@ -100,10 +101,12 @@ function BookGallery({
             className="absolute inset-0 w-full h-full cursor-zoom-in"
             aria-label={`Ampliar imagen ${index + 1} de ${count}`}
           >
-            <img
+            <RemoteImage
               src={images[index].url}
               alt={`${title} - imagen ${index + 1}`}
-              className="w-full h-full object-contain"
+              fill
+              sizes="(min-width: 768px) 576px, 100vw"
+              className="object-contain"
             />
           </motion.button>
         </AnimatePresence>
@@ -146,11 +149,11 @@ function BookGallery({
               type="button"
               onClick={() => setIndex(i)}
               aria-label={`Ver imagen ${i + 1}`}
-              className={`shrink-0 w-16 h-12 rounded-md overflow-hidden border-2 transition-all ${
+              className={`relative shrink-0 w-16 h-12 rounded-md overflow-hidden border-2 transition-all ${
                 i === index ? "border-primary" : "border-transparent opacity-60 hover:opacity-100"
               }`}
             >
-              <img src={img.url} alt="" className="w-full h-full object-cover" />
+              <RemoteImage src={img.url} alt="" fill sizes="64px" className="object-cover" />
             </button>
           ))}
         </div>
@@ -340,7 +343,13 @@ export function ProjectBook({ project, onClose }: ProjectBookProps) {
                 style={faceStyle}
               >
                 {images[0] && (
-                  <img src={images[0].url} alt="" className="w-full h-full object-cover" />
+                  <RemoteImage
+                    src={images[0].url}
+                    alt=""
+                    fill
+                    sizes="576px"
+                    className="object-cover"
+                  />
                 )}
                 <div className="absolute inset-0 bg-linear-to-t from-background via-background/40 to-transparent" />
                 <div className="absolute inset-y-0 left-0 w-3 bg-linear-to-r from-black/50 to-transparent" />

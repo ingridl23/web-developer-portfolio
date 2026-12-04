@@ -4,6 +4,7 @@ import type { ProjectImage } from "@/lib/projectImages";
 import { AnimatePresence, motion } from "framer-motion";
 import { ChevronLeft, ChevronRight, Expand, Pause, Play, X } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { RemoteImage } from "./remote-image";
 import { ZoomableImage } from "./zoomable-image";
 
 const CARD_AUTOPLAY_MS = 4000;
@@ -60,10 +61,12 @@ export function ProjectImageCarousel({ images, title, onOpen }: CarouselProps) {
           className="absolute inset-0 w-full h-full cursor-zoom-in"
           aria-label={`Ver detalles de ${title}`}
         >
-          <img
+          <RemoteImage
             src={images[index].url}
             alt={`${title} - imagen ${index + 1}`}
-            className="w-full h-full object-cover transition-transform duration-500 group-hover/carousel:scale-110"
+            fill
+            sizes="(min-width: 1024px) 384px, (min-width: 768px) 50vw, 100vw"
+            className="object-cover transition-transform duration-500 group-hover/carousel:scale-110"
           />
         </motion.button>
       </AnimatePresence>
@@ -266,11 +269,11 @@ export function ImageLightbox({ images, startIndex, title, onClose }: LightboxPr
               type="button"
               onClick={() => setIndex(i)}
               aria-label={`Ver imagen ${i + 1}`}
-              className={`shrink-0 w-20 h-14 rounded-md overflow-hidden border-2 transition-all ${
+              className={`relative shrink-0 w-20 h-14 rounded-md overflow-hidden border-2 transition-all ${
                 i === index ? "border-primary" : "border-transparent opacity-60 hover:opacity-100"
               }`}
             >
-              <img src={img.url} alt="" className="w-full h-full object-cover" />
+              <RemoteImage src={img.url} alt="" fill sizes="80px" className="object-cover" />
             </button>
           ))}
         </div>

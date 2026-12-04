@@ -1,6 +1,7 @@
 "use client";
 
 import { useRef, useState } from "react";
+import { RemoteImage } from "./remote-image";
 
 interface ZoomableImageProps {
   src: string;
@@ -67,15 +68,18 @@ export function ZoomableImage({
         setZoom(!zoomed);
       }}
     >
-      <img
+      {/* unoptimized: para la lupa hace falta la resolución original; si se achica, al ampliar se ve borroso */}
+      <RemoteImage
         src={src}
         alt={alt}
+        fill
+        unoptimized
         draggable={false}
         style={{
           transformOrigin: origin,
           transform: zoomed ? `scale(${zoom})` : "scale(1)",
         }}
-        className={`w-full h-full transition-transform duration-200 ease-out ${imgClassName}`}
+        className={`transition-transform duration-200 ease-out ${imgClassName}`}
       />
     </div>
   );

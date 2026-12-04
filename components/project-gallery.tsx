@@ -9,7 +9,7 @@ import { ZoomableImage } from "./zoomable-image";
 const CARD_AUTOPLAY_MS = 4000;
 const LIGHTBOX_AUTOPLAY_MS = 5000;
 
-function useAutoplay(enabled: boolean, ms: number, next: () => void) {
+export function useAutoplay(enabled: boolean, ms: number, next: () => void) {
   useEffect(() => {
     if (!enabled) return;
     const id = setInterval(next, ms);
@@ -58,7 +58,7 @@ export function ProjectImageCarousel({ images, title, onOpen }: CarouselProps) {
           exit={{ opacity: 0 }}
           transition={{ duration: 0.4 }}
           className="absolute inset-0 w-full h-full cursor-zoom-in"
-          aria-label={`Ver imagen ${index + 1} de ${count} de ${title} en grande`}
+          aria-label={`Ver detalles de ${title}`}
         >
           <img
             src={images[index].url}
@@ -76,7 +76,10 @@ export function ProjectImageCarousel({ images, title, onOpen }: CarouselProps) {
         <>
           <button
             type="button"
-            onClick={prev}
+            onClick={(e) => {
+              e.stopPropagation();
+              prev();
+            }}
             aria-label="Imagen anterior"
             className="absolute left-2 top-1/2 -translate-y-1/2 p-1.5 rounded-full bg-background/70 text-foreground opacity-0 group-hover/carousel:opacity-100 focus:opacity-100 transition-opacity hover:bg-background"
           >
@@ -84,7 +87,10 @@ export function ProjectImageCarousel({ images, title, onOpen }: CarouselProps) {
           </button>
           <button
             type="button"
-            onClick={next}
+            onClick={(e) => {
+              e.stopPropagation();
+              next();
+            }}
             aria-label="Imagen siguiente"
             className="absolute right-2 top-1/2 -translate-y-1/2 p-1.5 rounded-full bg-background/70 text-foreground opacity-0 group-hover/carousel:opacity-100 focus:opacity-100 transition-opacity hover:bg-background"
           >
@@ -96,7 +102,10 @@ export function ProjectImageCarousel({ images, title, onOpen }: CarouselProps) {
               <button
                 key={img.url}
                 type="button"
-                onClick={() => setIndex(i)}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setIndex(i);
+                }}
                 aria-label={`Ir a la imagen ${i + 1}`}
                 className={`h-2 rounded-full transition-all ${
                   i === index ? "w-5 bg-primary" : "w-2 bg-white/60 hover:bg-white"
@@ -159,7 +168,7 @@ export function ImageLightbox({ images, startIndex, title, onClose }: LightboxPr
       animate={{ opacity: 1 }}
       exit={{ opacity: 0 }}
       transition={{ duration: 0.2 }}
-      className="fixed inset-0 z-60 flex flex-col items-center justify-center bg-background/95 backdrop-blur-sm p-4"
+      className="fixed inset-0 z-110 flex flex-col items-center justify-center bg-background/95 backdrop-blur-sm p-4"
       onClick={onClose}
       role="dialog"
       aria-modal="true"

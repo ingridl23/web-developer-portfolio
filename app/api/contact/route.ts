@@ -2,7 +2,6 @@ import { getSupabaseAdmin } from "@/lib/supabaseAdmin";
 import { NextResponse } from "next/server";
 import { Resend } from "resend";
 
-const resend = new Resend(process.env.RESEND_API_KEY);
 
 const LIMITS = { name: 100, email: 254, messageMin: 10, messageMax: 5000 };
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
@@ -93,10 +92,13 @@ export async function POST(req: Request) {
   }
 
   const to = process.env.CONTACT_TO_EMAIL;
-  if (!to) {
-    console.error("Falta la variable de entorno CONTACT_TO_EMAIL");
+  const resendKey = process.env.RESEND_API_KEY;
+  if (!to || !resendKey) {
+    console.error("Faltan las variables de entorno CONTACT_TO_EMAIL o RESEND_API_KEY");
     return NextResponse.json({ error: "Error enviando el mensaje" }, { status: 500 });
   }
+  // Se crea acá (y no al cargar el módulo) para que una clave faltante no rompa el build
+  const resend = new Resend(resendKey);
 
   try {
     // 1. Guardar el mensaje (con la service role key, desde el servidor)

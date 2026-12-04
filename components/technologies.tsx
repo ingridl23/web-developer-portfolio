@@ -3,7 +3,8 @@
 import { supabase } from "@/lib/supabaseClient";
 import { AnimatePresence, motion, useInView } from "framer-motion";
 import { Info, X } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { Portal } from "./portal";
 
 const categories = [
   { id: "frontend", label: "Frontend" },
@@ -20,6 +21,22 @@ interface Technology {
   description: string | null;
 }
 
+// Medidas del globo de descripción
+const POPOVER_MAX_WIDTH = 320;
+const VIEWPORT_MARGIN = 12;
+const GAP = 12;
+// Alto de la barra de navegación fija, para no quedar debajo de ella
+const NAV_HEIGHT = 80;
+
+interface PopoverPosition {
+  left: number;
+  width: number;
+  placement: "above" | "below";
+  /** distancia desde arriba (si va abajo) o desde abajo del viewport (si va arriba) */
+  offset: number;
+  arrowLeft: number;
+}
+
 export function Technologies() {
   const ref = useRef(null);
   const isInView = useInView(ref, {
@@ -29,6 +46,9 @@ export function Technologies() {
 
   const [technologies, setTechnologies] = useState<Technology[]>([]);
   const [selectedId, setSelectedId] = useState<number | null>(null);
+  const [position, setPosition] = useState<PopoverPosition | null>(null);
+  const anchorRef = useRef<HTMLButtonElement | null>(null);
+  const popoverRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     const fetchTechnologies = async () => {
@@ -47,15 +67,86 @@ export function Technologies() {
     fetchTechnologies();
   }, []);
 
-  // Cerrar la descripción con Escape
+  const close = useCallback(() => {
+    setSelectedId(null);
+    setPosition(null);
+  }, []);
+
+  // Calcula dónde poner el globo: pegado a la tecnología, arriba si entra, si no abajo,
+  // y siempre dentro de la pantalla.
+  const updatePosition = useCallback(() => {
+    const anchor = anchorRef.current;
+    if (!anchor) return;
+
+    const rect = anchor.getBoundingClientRect();
+    const vw = window.innerWidth;
+    const vh = window.innerHeight;
+    const width = Math.min(POPOVER_MAX_WIDTH, vw - VIEWPORT_MARGIN * 2);
+    const height = popoverRef.current?.offsetHeight ?? 180;
+
+    const center = rect.left + rect.width / 2;
+    const left = Math.min(
+      Math.max(center - width / 2, VIEWPORT_MARGIN),
+      vw - width - VIEWPORT_MARGIN
+    );
+
+    const spaceAbove = rect.top - NAV_HEIGHT;
+    const spaceBelow = vh - rect.bottom;
+    const placement: "above" | "below" =
+      spaceAbove >= height + GAP || spaceAbove > spaceBelow ? "above" : "below";
+
+    setPosition({
+      left,
+      width,
+      placement,
+      offset: placement === "above" ? vh - rect.top + GAP : rect.bottom + GAP,
+      arrowLeft: Math.min(Math.max(center - left, 20), width - 20),
+    });
+  }, []);
+
+  // Recalcular después de que el globo se dibuja (para usar su alto real)
+  useLayoutEffect(() => {
+    if (selectedId !== null) updatePosition();
+  }, [selectedId, updatePosition]);
+
+  // Mientras está abierto: seguir a la tarjeta al hacer scroll o cambiar el tamaño,
+  // cerrar con Escape o tocando afuera.
   useEffect(() => {
     if (selectedId === null) return;
+
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setSelectedId(null);
+      if (e.key === "Escape") {
+        anchorRef.current?.focus();
+        close();
+      }
     };
+    const onPointerDown = (e: PointerEvent) => {
+      const target = e.target as Node;
+      if (popoverRef.current?.contains(target)) return;
+      if ((target as HTMLElement).closest?.("[data-tech-button]")) return;
+      close();
+    };
+
+    window.addEventListener("scroll", updatePosition, { passive: true, capture: true });
+    window.addEventListener("resize", updatePosition);
     window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [selectedId]);
+    document.addEventListener("pointerdown", onPointerDown);
+    return () => {
+      window.removeEventListener("scroll", updatePosition, { capture: true });
+      window.removeEventListener("resize", updatePosition);
+      window.removeEventListener("keydown", onKey);
+      document.removeEventListener("pointerdown", onPointerDown);
+    };
+  }, [selectedId, updatePosition, close]);
+
+  const handleSelect = (tech: Technology, button: HTMLButtonElement) => {
+    if (selectedId === tech.id) {
+      close();
+      return;
+    }
+    anchorRef.current = button;
+    setSelectedId(tech.id);
+  };
 
   const selected = technologies.find((t) => t.id === selectedId) ?? null;
 
@@ -90,8 +181,6 @@ export function Technologies() {
           {categories.map((category, catIndex) => {
             const techs = technologies.filter((tech) => tech.type === category.id);
             if (techs.length === 0) return null;
-            const selectedHere = selected?.type === category.id ? selected : null;
-            const panelId = `tech-description-${category.id}`;
 
             return (
               <motion.div key={category.id}>
@@ -107,9 +196,10 @@ export function Technologies() {
                       <motion.button
                         key={tech.id}
                         type="button"
-                        onClick={() => setSelectedId(isSelected ? null : tech.id)}
+                        data-tech-button
+                        onClick={(e) => handleSelect(tech, e.currentTarget)}
                         aria-expanded={isSelected}
-                        aria-controls={panelId}
+                        aria-controls={isSelected ? "tech-popover" : undefined}
                         initial={{ opacity: 0, scale: 0.8 }}
                         animate={isInView ? { opacity: 1, scale: 1 } : {}}
                         transition={{
@@ -140,61 +230,76 @@ export function Technologies() {
                     );
                   })}
                 </div>
-
-                <AnimatePresence initial={false}>
-                  {selectedHere && (
-                    <motion.div
-                      key="panel"
-                      id={panelId}
-                      role="region"
-                      aria-label={`Qué es ${selectedHere.name}`}
-                      initial={{ opacity: 0, height: 0 }}
-                      animate={{ opacity: 1, height: "auto" }}
-                      exit={{ opacity: 0, height: 0 }}
-                      transition={{ duration: 0.25 }}
-                      className="overflow-hidden"
-                    >
-                      <AnimatePresence mode="wait" initial={false}>
-                        <motion.div
-                          key={selectedHere.id}
-                          initial={{ opacity: 0, y: 8 }}
-                          animate={{ opacity: 1, y: 0 }}
-                          exit={{ opacity: 0, y: -8 }}
-                          transition={{ duration: 0.2 }}
-                          className="relative mt-4 flex gap-4 items-start p-5 bg-card border border-primary/40 rounded-xl"
-                        >
-                          <img
-                            src={selectedHere.image_url}
-                            alt=""
-                            className="w-12 h-12 object-contain shrink-0"
-                          />
-                          <div className="pr-8">
-                            <h4 className="font-semibold text-foreground mb-1">
-                              {selectedHere.name}
-                            </h4>
-                            <p className="text-sm text-muted-foreground leading-relaxed">
-                              {selectedHere.description?.trim() ||
-                                "Pronto vas a encontrar acá una breve descripción de esta tecnología."}
-                            </p>
-                          </div>
-                          <button
-                            type="button"
-                            onClick={() => setSelectedId(null)}
-                            aria-label="Cerrar descripción"
-                            className="absolute top-3 right-3 p-1.5 rounded-full text-muted-foreground hover:text-foreground hover:bg-muted transition-colors"
-                          >
-                            <X className="w-4 h-4" />
-                          </button>
-                        </motion.div>
-                      </AnimatePresence>
-                    </motion.div>
-                  )}
-                </AnimatePresence>
               </motion.div>
             );
           })}
         </div>
       </div>
+
+      {/* Globo con la descripción, pegado a la tecnología elegida */}
+      <Portal>
+        <AnimatePresence>
+          {selected && (
+            <motion.div
+              key={selected.id}
+              ref={popoverRef}
+              id="tech-popover"
+              role="dialog"
+              aria-label={`Qué es ${selected.name}`}
+              initial={{ opacity: 0, y: position?.placement === "below" ? -6 : 6, scale: 0.97 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              exit={{ opacity: 0, scale: 0.97 }}
+              transition={{ duration: 0.18 }}
+              style={{
+                position: "fixed",
+                left: position?.left ?? 0,
+                width: position?.width ?? POPOVER_MAX_WIDTH,
+                ...(position?.placement === "below"
+                  ? { top: position.offset }
+                  : { bottom: position?.offset ?? 0 }),
+                // Hasta medir la posición real, no se muestra (evita un parpadeo)
+                visibility: position ? "visible" : "hidden",
+              }}
+              className="z-100 p-4 bg-card border border-primary/50 rounded-xl shadow-2xl shadow-black/50"
+            >
+              {/* Flechita que apunta a la tecnología */}
+              <span
+                aria-hidden="true"
+                style={{ left: (position?.arrowLeft ?? 20) - 6 }}
+                className={`absolute w-3 h-3 rotate-45 bg-card border-primary/50 ${
+                  position?.placement === "below"
+                    ? "-top-1.5 border-l border-t"
+                    : "-bottom-1.5 border-r border-b"
+                }`}
+              />
+
+              <div className="flex gap-3 items-start">
+                <img
+                  src={selected.image_url}
+                  alt=""
+                  className="w-10 h-10 object-contain shrink-0"
+                />
+                <div className="pr-6 min-w-0">
+                  <h4 className="font-semibold text-foreground mb-1">{selected.name}</h4>
+                  <p className="text-sm text-muted-foreground leading-relaxed">
+                    {selected.description?.trim() ||
+                      "Pronto vas a encontrar acá una breve descripción de esta tecnología."}
+                  </p>
+                </div>
+              </div>
+
+              <button
+                type="button"
+                onClick={close}
+                aria-label="Cerrar descripción"
+                className="absolute top-2 right-2 p-1.5 rounded-full text-muted-foreground hover:text-foreground hover:bg-muted transition-colors"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </motion.div>
+          )}
+        </AnimatePresence>
+      </Portal>
     </section>
   );
 }

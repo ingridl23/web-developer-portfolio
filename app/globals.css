@@ -158,16 +158,11 @@ h3 {
   animation: pulse-glow 2s ease-in-out infinite;
 }
 
-/* Certificates train scroll */
-@keyframes certificate-train {
-  from {
-    transform: translateX(0);
+/* Oculta la barra de scroll sin quitar la posibilidad de desplazarse
+   (se usa en el carrusel de certificados) */
+@utility no-scrollbar {
+  scrollbar-width: none;
+  &::-webkit-scrollbar {
+    display: none;
   }
-  to {
-    transform: translateX(-50%);
-  }
-}
-
-.animate-certificate-train {
-  animation: certificate-train 45s linear infinite;
 }

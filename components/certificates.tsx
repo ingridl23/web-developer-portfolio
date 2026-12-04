@@ -2,7 +2,7 @@
 
 import { supabase } from "@/lib/supabaseClient";
 import { AnimatePresence, motion, useInView } from "framer-motion";
-import { Award, ExternalLink, X } from "lucide-react";
+import { Award, ChevronLeft, ChevronRight, ExternalLink, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { ZoomableImage } from "./zoomable-image";
 
@@ -20,6 +20,160 @@ interface Certificate {
 // Con pocos certificados el loop del carrusel se nota como una simple duplicación,
 // así que por debajo de este umbral se muestra una grilla estática en su lugar.
 const MIN_FOR_TRAIN = 6;
+// Velocidad del avance automático (px por segundo)
+const AUTO_SPEED = 40;
+// Tiempo que el carrusel queda quieto después de que alguien lo mueve a mano
+const RESUME_DELAY_MS = 3000;
+
+/**
+ * Carrusel infinito: avanza solo, pero también se puede mover con las flechas,
+ * deslizando (touch / trackpad) o con la rueda. La pista se repite 3 veces y la
+ * posición se mantiene en la copia del medio, así siempre hay lugar para moverse
+ * hacia ambos lados sin que se note el salto.
+ */
+function CertificateTrain<T extends { id: number }>({
+  items,
+  renderCard,
+  paused,
+}: {
+  items: T[];
+  renderCard: (item: T, key: string) => React.ReactNode;
+  paused: boolean;
+}) {
+  const scrollerRef = useRef<HTMLDivElement>(null);
+  const trackRef = useRef<HTMLDivElement>(null);
+  const hovered = useRef(false);
+  const pausedRef = useRef(paused);
+  const pausedUntil = useRef(0);
+  const pos = useRef(0);
+
+  useEffect(() => {
+    pausedRef.current = paused;
+  }, [paused]);
+
+  const measure = () => {
+    const children = trackRef.current?.children;
+    if (!children || children.length < items.length + 1) return { loop: 0, step: 0 };
+    const first = children[0] as HTMLElement;
+    const second = children[1] as HTMLElement;
+    const loopStart = children[items.length] as HTMLElement;
+    return {
+      loop: loopStart.offsetLeft - first.offsetLeft,
+      step: second.offsetLeft - first.offsetLeft,
+    };
+  };
+
+  // Lleva la posición a la copia del medio (el contenido es idéntico, no se ve el salto)
+  const normalize = (value: number, loop: number) => {
+    if (loop <= 0) return value;
+    while (value >= 2 * loop) value -= loop;
+    while (value < loop) value += loop;
+    return value;
+  };
+
+  const holdAuto = () => {
+    pausedUntil.current = performance.now() + RESUME_DELAY_MS;
+  };
+
+  useEffect(() => {
+    const el = scrollerRef.current;
+    if (!el) return;
+
+    const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const { loop } = measure();
+    pos.current = loop;
+    el.scrollLeft = loop;
+
+    let raf = 0;
+    let last = performance.now();
+
+    const tick = (now: number) => {
+      const dt = Math.min(now - last, 100) / 1000;
+      last = now;
+
+      const { loop } = measure();
+      const settled = now > pausedUntil.current;
+      const auto = !reduceMotion && !hovered.current && !pausedRef.current && settled;
+
+      if (auto) {
+        pos.current += AUTO_SPEED * dt;
+      } else {
+        pos.current = el.scrollLeft;
+      }
+
+      // Solo se reacomoda cuando nadie lo está moviendo, para no cortar un scroll suave
+      if (settled) {
+        const normalized = normalize(pos.current, loop);
+        if (auto || normalized !== pos.current) {
+          pos.current = normalized;
+          el.scrollLeft = normalized;
+        }
+      }
+
+      raf = requestAnimationFrame(tick);
+    };
+
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [items.length]);
+
+  const go = (direction: 1 | -1) => {
+    const el = scrollerRef.current;
+    if (!el) return;
+    holdAuto();
+    const { loop, step } = measure();
+    // Reacomodar antes de moverse, así nunca se llega al borde de la pista
+    el.scrollLeft = normalize(el.scrollLeft, loop);
+    el.scrollBy({ left: direction * step, behavior: "smooth" });
+  };
+
+  const track = [...items, ...items, ...items];
+
+  return (
+    <div
+      className="relative"
+      onMouseEnter={() => (hovered.current = true)}
+      onMouseLeave={() => (hovered.current = false)}
+    >
+      <div
+        ref={scrollerRef}
+        className="no-scrollbar w-full overflow-x-auto mask-[linear-gradient(to_right,transparent,black_5%,black_95%,transparent)]"
+        onPointerDown={holdAuto}
+        onWheel={holdAuto}
+        onTouchStart={holdAuto}
+        onKeyDown={(e) => {
+          if (e.key === "ArrowRight") go(1);
+          if (e.key === "ArrowLeft") go(-1);
+        }}
+        tabIndex={0}
+        role="region"
+        aria-label="Carrusel de certificados (usá las flechas para avanzar)"
+      >
+        <div ref={trackRef} className="flex w-max gap-6 py-2">
+          {track.map((item, index) => renderCard(item, `${item.id}-${index}`))}
+        </div>
+      </div>
+
+      <button
+        type="button"
+        onClick={() => go(-1)}
+        aria-label="Certificado anterior"
+        className="absolute left-0 md:-left-5 top-1/2 -translate-y-1/2 z-10 p-2.5 rounded-full bg-card/90 border border-border text-foreground shadow-lg hover:text-primary hover:border-primary/50 transition-colors"
+      >
+        <ChevronLeft className="w-5 h-5" />
+      </button>
+      <button
+        type="button"
+        onClick={() => go(1)}
+        aria-label="Certificado siguiente"
+        className="absolute right-0 md:-right-5 top-1/2 -translate-y-1/2 z-10 p-2.5 rounded-full bg-card/90 border border-border text-foreground shadow-lg hover:text-primary hover:border-primary/50 transition-colors"
+      >
+        <ChevronRight className="w-5 h-5" />
+      </button>
+    </div>
+  );
+}
 
 export function Certificates() {
   const ref = useRef(null);
@@ -61,13 +215,12 @@ export function Certificates() {
   }, [selected]);
 
   const useTrain = certificates.length >= MIN_FOR_TRAIN;
-  const track = useTrain ? [...certificates, ...certificates] : certificates;
 
   const renderCard = (cert: Certificate, key: string) => (
     <button
       key={key}
       onClick={() => setSelected(cert)}
-      className="group flex-shrink-0 w-64 text-left bg-card border border-border rounded-xl overflow-hidden hover:border-primary/50 transition-all duration-300 hover:glow-primary"
+      className="group shrink-0 w-64 text-left bg-card border border-border rounded-xl overflow-hidden hover:border-primary/50 transition-all duration-300 hover:glow-primary"
     >
       <div className="h-40 overflow-hidden bg-muted">
         <img
@@ -106,19 +259,17 @@ export function Certificates() {
           <div className="w-24 h-1 bg-gradient-to-r from-secondary to-primary mx-auto rounded-full" />
 
           <p className="text-muted-foreground mt-6 max-w-2xl mx-auto">
-            Hacé clic en un certificado para verlo completo.
+            Usá las flechas o deslizá para recorrerlos, y hacé clic en un certificado para verlo completo.
           </p>
         </motion.div>
 
         {certificates.length > 0 && (
           useTrain ? (
-            <div className="group/track relative w-full overflow-hidden [mask-image:linear-gradient(to_right,transparent,black_5%,black_95%,transparent)]">
-              <div className="animate-certificate-train group-hover/track:[animation-play-state:paused] flex w-max gap-6">
-                {track.map((cert, index) =>
-                  renderCard(cert, `${cert.id}-${index}`)
-                )}
-              </div>
-            </div>
+            <CertificateTrain
+              items={certificates}
+              renderCard={renderCard}
+              paused={selected !== null}
+            />
           ) : (
             <div className="flex flex-wrap justify-center gap-6">
               {certificates.map((cert) => renderCard(cert, String(cert.id)))}

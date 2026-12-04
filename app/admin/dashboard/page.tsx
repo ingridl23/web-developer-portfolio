@@ -1,9 +1,17 @@
 "use client";
 //admin/dashboard/page.tsx
+import {
+  buildStorageFileName,
+  getProjectImages,
+  type Project,
+  type ProjectImage,
+} from "@/lib/projectImages";
 import { supabase } from "@/lib/supabaseClient";
 import { motion } from "framer-motion";
 import {
   FileText,
+  Star,
+  Trash2,
   Image as ImageIcon,
   Link as LinkIcon,
   LogOut,
@@ -21,17 +29,6 @@ interface ProjectFormData {
   image_url: string;
   github_url: string;
   demo_url: string;
-}
-
-interface Project {
-  id: number;
-  title: string;
-  description: string;
-  image_url: string;
-  image_path: string;
-  github_url: string;
-  demo_url: string;
-  created_at: string;
 }
 
 const initialFormData: ProjectFormData = {
@@ -113,7 +110,12 @@ export default function AdminDashboardPage() {
   //const y declaraciones para projects 
   const [formData, setFormData] = useState<ProjectFormData>(initialFormData);
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [imageFile, setImageFile] = useState<File | null>(null);
+  // Imágenes nuevas elegidas en el input (todavía no subidas)
+  const [imageFiles, setImageFiles] = useState<File[]>([]);
+  // Imágenes ya guardadas que se conservan al editar (la primera es la portada)
+  const [keptImages, setKeptImages] = useState<ProjectImage[]>([]);
+  // Imágenes ya guardadas que se quitaron al editar (se borran del storage al guardar)
+  const [removedImages, setRemovedImages] = useState<ProjectImage[]>([]);
   const [projects, setProjects] = useState<Project[]>([]);
   const [editingProject, setEditingProject] = useState<Project | null>(null);
   const router = useRouter();
@@ -255,104 +257,107 @@ useEffect(() => {
 
 /**************************************************************** */
 /**************************************************************** */
+const resetProjectForm = () => {
+  setEditingProject(null);
+  setFormData(initialFormData);
+  setImageFiles([]);
+  setKeptImages([]);
+  setRemovedImages([]);
+};
+
+const handleProjectFilesSelected = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const files = Array.from(e.target.files ?? []);
+  setImageFiles((prev) => [...prev, ...files]);
+  // Permite volver a elegir el mismo archivo si se quitó antes
+  e.target.value = "";
+};
+
+const removeNewFile = (index: number) => {
+  setImageFiles((prev) => prev.filter((_, i) => i !== index));
+};
+
+const removeKeptImage = (img: ProjectImage) => {
+  setKeptImages((prev) => prev.filter((i) => i.path !== img.path || i.url !== img.url));
+  setRemovedImages((prev) => [...prev, img]);
+};
+
+const makeCover = (index: number) => {
+  setKeptImages((prev) => [prev[index], ...prev.filter((_, i) => i !== index)]);
+};
+
+const removeFromStorage = async (paths: (string | undefined)[]) => {
+  const valid = paths.filter((p): p is string => Boolean(p));
+  if (valid.length === 0) return;
+  const { error } = await supabase.storage.from("projects").remove(valid);
+  if (error) console.log("Error borrando imágenes:", error);
+};
+
 const handleSubmit = async (e: React.FormEvent) => {
   e.preventDefault();
+
+  if (keptImages.length + imageFiles.length === 0) {
+    alert("Subí al menos una imagen");
+    return;
+  }
+
   setIsSubmitting(true);
+  const uploaded: ProjectImage[] = [];
 
   try {
-    // UPDATE
-    if (editingProject) {
-      const updatedFields: Partial<Project> = {
-        title: formData.title,
-        description: formData.description,
-        github_url: formData.github_url,
-        demo_url: formData.demo_url,
-      };
-
-      // Solo si hay nueva imagen
-      if (imageFile) {
-        const fileName = `${Date.now()}-${imageFile.name}`;
-        const { error: uploadError } = await supabase.storage
-          .from("projects")
-          .upload(fileName, imageFile);
-
-        if (uploadError) {
-          alert("Error subiendo nueva imagen");
-          return;
-        }
-
-        const { data } = supabase.storage
-          .from("projects")
-          .getPublicUrl(fileName);
-
-        updatedFields.image_url = data.publicUrl;
-        updatedFields.image_path = fileName;
-      }
-
-      const { error } = await supabase
+    // 1. Subir las imágenes nuevas
+    for (const file of imageFiles) {
+      const fileName = buildStorageFileName(file);
+      const { error: uploadError } = await supabase.storage
         .from("projects")
-        .update(updatedFields)
-        .eq("id", editingProject.id);
+        .upload(fileName, file);
 
-      if (error) {
-        alert("Error al actualizar");
-      } else {
-        alert("Proyecto actualizado");
-        setEditingProject(null);
-        setFormData(initialFormData);
-        setImageFile(null);
-        await fetchProjects();
+      if (uploadError) {
+        console.log(uploadError);
+        await removeFromStorage(uploaded.map((i) => i.path));
+        alert(`Error subiendo la imagen "${file.name}"`);
+        return;
       }
 
+      const { data } = supabase.storage.from("projects").getPublicUrl(fileName);
+      uploaded.push({ url: data.publicUrl, path: fileName });
+    }
+
+    // 2. Armar la lista final (la primera es la portada)
+    const images = [...keptImages, ...uploaded];
+    const fields = {
+      title: formData.title,
+      description: formData.description,
+      github_url: formData.github_url,
+      demo_url: formData.demo_url,
+      images,
+      image_url: images[0].url,
+      image_path: images[0].path,
+    };
+
+    // 3. Guardar en la tabla
+    const { error } = editingProject
+      ? await supabase.from("projects").update(fields).eq("id", editingProject.id)
+      : await supabase.from("projects").insert([fields]);
+
+    if (error) {
+      console.log(error);
+      // Si falla el guardado, no dejamos imágenes huérfanas en el bucket
+      await removeFromStorage(uploaded.map((i) => i.path));
+      alert(editingProject ? "Error al actualizar" : "Error al guardar proyecto");
       return;
     }
 
-    // CREATE
-    if (!imageFile) {
-      alert("Subí una imagen");
-      return;
+    // 4. Recién ahora borramos del storage las imágenes que se quitaron
+    if (editingProject) {
+      await removeFromStorage(removedImages.map((i) => i.path));
     }
 
-    const fileName = `${Date.now()}-${imageFile.name}`;
-
-    const { error: uploadError } = await supabase.storage
-      .from("projects")
-      .upload(fileName, imageFile);
-
-    if (uploadError) {
-      console.log(uploadError);
-      alert("Error al subir imagen");
-      return;
-    }
-
-    const { data: publicUrlData } = supabase.storage
-      .from("projects")
-      .getPublicUrl(fileName);
-
-    const { error: insertError } = await supabase
-      .from("projects")
-      .insert([
-        {
-          title: formData.title,
-          description: formData.description,
-          image_url: publicUrlData.publicUrl,
-          image_path: fileName,
-          github_url: formData.github_url,
-          demo_url: formData.demo_url,
-        },
-      ]);
-
-    if (insertError) {
-      console.log(insertError);
-      alert("Error al guardar proyecto");
-    } else {
-      alert("Proyecto creado 🚀");
-      setFormData(initialFormData);
-      setImageFile(null);
-      await fetchProjects();
-    }
+    alert(editingProject ? "Proyecto actualizado" : "Proyecto creado 🚀");
+    resetProjectForm();
+    await fetchProjects();
   } catch (err) {
     console.log(err);
+    await removeFromStorage(uploaded.map((i) => i.path));
     alert("Error inesperado");
   } finally {
     setIsSubmitting(false);
@@ -632,16 +637,7 @@ const handleDelete = async (project: Project) => {
   const confirmDelete = confirm("¿Eliminar proyecto?");
   if (!confirmDelete) return;
 
-  // 1. borrar imagen del storage
-  const { error: storageError } = await supabase.storage
-    .from("projects")
-    .remove([project.image_path]);
-
-  if (storageError) {
-    console.log("Error borrando imagen:", storageError);
-  }
-
-  // 2. borrar de la DB
+  // 1. borrar de la DB (primero, para no dejar un proyecto apuntando a imágenes borradas)
   const { error: dbError } = await supabase
     .from("projects")
     .delete()
@@ -650,10 +646,15 @@ const handleDelete = async (project: Project) => {
   if (dbError) {
     console.log("Error borrando proyecto:", dbError);
     alert("Error al eliminar");
-  } else {
-    alert("Proyecto eliminado");
-    await fetchProjects();
+    return;
   }
+
+  // 2. borrar todas sus imágenes del storage
+  await removeFromStorage(getProjectImages(project).map((i) => i.path));
+
+  if (editingProject?.id === project.id) resetProjectForm();
+  alert("Proyecto eliminado");
+  await fetchProjects();
 };
 
 /****************************************************************************************************************** */
@@ -711,7 +712,9 @@ const handleDeleteCertificate = async (cert: Certificate) => {
 
 const handleEdit = (project: Project) => {
   setEditingProject(project);
-  setImageFile(null);
+  setImageFiles([]);
+  setKeptImages(getProjectImages(project));
+  setRemovedImages([]);
   setFormData({
     title: project.title,
     description: project.description,
@@ -913,28 +916,85 @@ const handleEditCertificate = (cert: Certificate) => {
                   className="flex items-center gap-2 text-sm font-medium text-foreground"
                 >
                   <ImageIcon className="w-4 h-4 text-muted-foreground" />
-                  Image
-                  {editingProject && " (dejar vacío para mantener la actual)"}
+                  Imágenes (podés elegir varias; la primera es la portada)
                 </label>
 
-                {editingProject && !imageFile && formData.image_url && (
-                  <img
-                    src={formData.image_url}
-                    alt="Imagen actual del proyecto"
-                    className="w-32 h-32 object-cover rounded-lg border border-border"
-                  />
+                {keptImages.length > 0 && (
+                  <div className="flex flex-wrap gap-3">
+                    {keptImages.map((img, i) => (
+                      <div
+                        key={img.path || img.url}
+                        className={`relative w-28 h-28 rounded-lg overflow-hidden border-2 ${
+                          i === 0 ? "border-primary" : "border-border"
+                        }`}
+                      >
+                        <img
+                          src={img.url}
+                          alt={`Imagen ${i + 1} del proyecto`}
+                          className="w-full h-full object-cover"
+                        />
+                        {i === 0 ? (
+                          <span className="absolute bottom-0 inset-x-0 bg-primary text-primary-foreground text-[10px] text-center py-0.5">
+                            Portada
+                          </span>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => makeCover(i)}
+                            title="Usar como portada"
+                            className="absolute bottom-1 left-1 p-1 rounded bg-background/80 text-foreground hover:text-primary"
+                          >
+                            <Star className="w-3.5 h-3.5" />
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          onClick={() => removeKeptImage(img)}
+                          title="Quitar imagen"
+                          className="absolute top-1 right-1 p-1 rounded bg-background/80 text-red-500 hover:bg-red-500 hover:text-white"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                    ))}
+                  </div>
                 )}
 
                 <input
                   id="image_url"
                   type="file"
                   accept="image/*"
-                  onChange={(e) => setImageFile(e.target.files?.[0] || null)}
-                  required={!editingProject}
+                  multiple
+                  onChange={handleProjectFilesSelected}
                 />
 
-                {imageFile && (
-                  <p className="text-sm text-green-500">{imageFile.name}</p>
+                {imageFiles.length > 0 && (
+                  <ul className="space-y-1">
+                    {imageFiles.map((file, i) => (
+                      <li
+                        key={`${file.name}-${i}`}
+                        className="flex items-center justify-between gap-2 text-sm text-green-500"
+                      >
+                        <span className="truncate">
+                          {file.name}
+                          {keptImages.length === 0 && i === 0 && " (portada)"}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => removeNewFile(i)}
+                          className="text-red-500 hover:underline shrink-0"
+                        >
+                          Quitar
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+
+                {editingProject && removedImages.length > 0 && (
+                  <p className="text-xs text-muted-foreground">
+                    {removedImages.length} imagen(es) se eliminarán al guardar.
+                  </p>
                 )}
               </div>
 
@@ -1007,11 +1067,7 @@ const handleEditCertificate = (cert: Certificate) => {
               {editingProject && (
                 <button
                   type="button"
-                  onClick={() => {
-                    setEditingProject(null);
-                    setFormData(initialFormData);
-                    setImageFile(null);
-                  }}
+                  onClick={resetProjectForm}
                   className="w-full border border-border rounded-lg py-3 text-foreground hover:bg-muted transition-colors"
                 >
                   Cancelar edición
@@ -1107,10 +1163,18 @@ const handleEditCertificate = (cert: Certificate) => {
         key={project.id}
         className="border rounded-lg p-4 bg-card"
       >
-        <img
-          src={project.image_url}
-          className="w-full h-40 object-cover rounded mb-3"
-        />
+        <div className="relative">
+          <img
+            src={getProjectImages(project)[0]?.url}
+            alt={project.title}
+            className="w-full h-40 object-cover rounded mb-3"
+          />
+          {getProjectImages(project).length > 1 && (
+            <span className="absolute top-2 right-2 px-2 py-0.5 rounded bg-background/80 text-xs">
+              {getProjectImages(project).length} imágenes
+            </span>
+          )}
+        </div>
 
         <h3 className="font-bold">{project.title}</h3>
         <p className="text-sm text-muted-foreground">

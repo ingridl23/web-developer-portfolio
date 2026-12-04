@@ -4,6 +4,7 @@ import { supabase } from "@/lib/supabaseClient";
 import { AnimatePresence, motion, useInView } from "framer-motion";
 import { Award, ExternalLink, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
+import { ZoomableImage } from "./zoomable-image";
 
 interface Certificate {
   id: number;
@@ -44,6 +45,21 @@ export function Certificates() {
     fetchCertificates();
   }, []);
 
+  // Cerrar con Escape y bloquear el scroll de fondo mientras el modal está abierto.
+  useEffect(() => {
+    if (!selected) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setSelected(null);
+    };
+    window.addEventListener("keydown", onKey);
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      document.body.style.overflow = previousOverflow;
+    };
+  }, [selected]);
+
   const useTrain = certificates.length >= MIN_FOR_TRAIN;
   const track = useTrain ? [...certificates, ...certificates] : certificates;
 
@@ -57,7 +73,7 @@ export function Certificates() {
         <img
           src={cert.image_url}
           alt={cert.title}
-          className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+          className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-300"
         />
       </div>
 
@@ -127,21 +143,26 @@ export function Certificates() {
               exit={{ opacity: 0, scale: 0.9, y: 20 }}
               transition={{ duration: 0.25 }}
               onClick={(e) => e.stopPropagation()}
-              className="relative w-full max-w-2xl max-h-[85vh] overflow-y-auto bg-card border border-border rounded-2xl"
+              className="relative w-full max-w-4xl max-h-[92vh] overflow-y-auto bg-card border border-border rounded-2xl"
             >
               <button
                 onClick={() => setSelected(null)}
                 aria-label="Cerrar"
-                className="absolute top-4 right-4 p-2 rounded-full bg-background/80 border border-border text-foreground hover:text-accent transition-colors"
+                className="absolute top-4 right-4 z-10 p-2 rounded-full bg-background/80 border border-border text-foreground hover:text-accent transition-colors"
               >
                 <X className="w-5 h-5" />
               </button>
 
-              <img
+              <ZoomableImage
                 src={selected.image_url}
                 alt={selected.title}
-                className="w-full max-h-[50vh] object-contain bg-muted"
+                zoom={2.2}
+                className="w-full h-[65vh] bg-muted"
+                imgClassName="object-contain"
               />
+              <p className="px-6 pt-3 text-xs text-muted-foreground">
+                Pasá el cursor (o tocá) el certificado para ampliarlo y leerlo mejor.
+              </p>
 
               <div className="p-6">
                 <div className="flex items-center gap-2 mb-2 text-primary">
@@ -172,6 +193,7 @@ export function Certificates() {
                   <a
                     href={selected.credential_url}
                     target="_blank"
+                    rel="noopener noreferrer"
                     className="inline-flex items-center gap-2 px-4 py-2 bg-primary text-white rounded-lg text-sm"
                   >
                     <ExternalLink className="w-4 h-4" />

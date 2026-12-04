@@ -48,6 +48,7 @@ interface TechnologyFormData {
   image_url: string;
   image_path: string;
   type: string;
+  description: string;
 }
 
 interface Technology {
@@ -56,16 +57,18 @@ interface Technology {
   image_url: string;
   image_path: string;
   type: string;
+  description: string | null;
   created_at: string;
 }
 
+const TECH_DESCRIPTION_MAX = 300;
 
 const initial2FormData: TechnologyFormData = {
   name: "",
   image_url: "",
   image_path: "",
   type: "",
-
+  description: "",
 };
 
 
@@ -230,7 +233,7 @@ useEffect(() => {
   //************* handleChange para technologies ********************
 
   const handleChangeTech = (
-  e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>
+  e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>
 ) => {
   const { name, value } = e.target;
 
@@ -386,6 +389,7 @@ const handleSubmitTechnology = async (e: React.FormEvent) => {
       const updatedFields: Partial<Technology> = {
         name: formDataTech.name,
         type: formDataTech.type,
+        description: formDataTech.description.trim() || null,
       };
 
       // nueva imagen opcional
@@ -458,6 +462,7 @@ const handleSubmitTechnology = async (e: React.FormEvent) => {
         image_url: data.publicUrl,
         image_path: fileName,
         type: formDataTech.type,
+        description: formDataTech.description.trim() || null,
       },
     ]);
 
@@ -737,6 +742,7 @@ const handleEditTechnology = (tech: Technology) => {
     image_url: tech.image_url,
     image_path: tech.image_path,
     type: tech.type,
+    description: tech.description ?? "",
   });
 };
 
@@ -1110,6 +1116,21 @@ const handleEditCertificate = (cert: Certificate) => {
       <option value="tools">Tools</option>
     </select>
 
+    <div>
+      <textarea
+        name="description"
+        placeholder="Breve descripción para quien no la conoce (ej: React es una librería de JavaScript para construir interfaces web interactivas.)"
+        value={formDataTech.description}
+        onChange={handleChangeTech}
+        rows={3}
+        maxLength={TECH_DESCRIPTION_MAX}
+        className="w-full border rounded p-3 resize-none"
+      />
+      <p className="text-xs text-muted-foreground text-right">
+        {formDataTech.description.length}/{TECH_DESCRIPTION_MAX}
+      </p>
+    </div>
+
    <input
   type="file"
   accept="image/*"
@@ -1213,6 +1234,9 @@ const handleEditCertificate = (cert: Certificate) => {
 
       <h3 className="font-semibold mt-2">{tech.name}</h3>
       <p className="text-sm text-muted-foreground">{tech.type}</p>
+      <p className={`text-xs mt-1 line-clamp-2 ${tech.description ? "text-muted-foreground" : "text-amber-500"}`}>
+        {tech.description || "Sin descripción"}
+      </p>
 
       <button
         onClick={() => handleDeleteTechnology(tech)}

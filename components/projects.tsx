@@ -1,37 +1,19 @@
 "use client";
 
-import { supabase } from "@/lib/supabaseClient";
 import { getProjectImages, type Project } from "@/lib/projectImages";
 import { AnimatePresence, motion, useInView } from "framer-motion";
 import { BookOpen, Code2, ExternalLink } from "lucide-react";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import { Portal } from "./portal";
 import { ProjectBook } from "./project-book";
 import { ProjectImageCarousel } from "./project-gallery";
 
-export function Projects() {
+// Los proyectos llegan ya cargados desde el servidor (app/page.tsx)
+export function Projects({ projects }: { projects: Project[] }) {
   const ref = useRef(null);
   const isInView = useInView(ref, { once: true, margin: "-100px" });
 
-  const [projects, setProjects] = useState<Project[]>([]);
   const [openProject, setOpenProject] = useState<Project | null>(null);
-
-  useEffect(() => {
-    const fetchProjects = async () => {
-      const { data, error } = await supabase
-        .from("projects")
-        .select("*")
-        .order("created_at", { ascending: false });
-
-      if (error) {
-        console.log("ERROR FETCH:", error);
-      } else {
-        setProjects(data || []);
-      }
-    };
-
-    fetchProjects();
-  }, []);
 
   const closeBook = useCallback(() => setOpenProject(null), []);
 

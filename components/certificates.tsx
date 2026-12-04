@@ -1,22 +1,12 @@
 "use client";
 
-import { supabase } from "@/lib/supabaseClient";
+import type { Certificate } from "@/lib/portfolioData";
 import { AnimatePresence, motion, useInView } from "framer-motion";
 import { Award, ChevronLeft, ChevronRight, ExternalLink, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { Portal } from "./portal";
+import { RemoteImage } from "./remote-image";
 import { ZoomableImage } from "./zoomable-image";
-
-interface Certificate {
-  id: number;
-  title: string;
-  issuer: string;
-  description: string;
-  issue_date: string;
-  credential_url: string;
-  image_url: string;
-  created_at: string;
-}
 
 // Con pocos certificados el loop del carrusel se nota como una simple duplicación,
 // así que por debajo de este umbral se muestra una grilla estática en su lugar.
@@ -176,29 +166,12 @@ function CertificateTrain<T extends { id: number }>({
   );
 }
 
-export function Certificates() {
+// Los certificados llegan ya cargados desde el servidor (app/page.tsx)
+export function Certificates({ certificates }: { certificates: Certificate[] }) {
   const ref = useRef(null);
   const isInView = useInView(ref, { once: true, margin: "-100px" });
 
-  const [certificates, setCertificates] = useState<Certificate[]>([]);
   const [selected, setSelected] = useState<Certificate | null>(null);
-
-  useEffect(() => {
-    const fetchCertificates = async () => {
-      const { data, error } = await supabase
-        .from("certificates")
-        .select("*")
-        .order("created_at", { ascending: false });
-
-      if (error) {
-        console.log("ERROR FETCH:", error);
-      } else {
-        setCertificates(data || []);
-      }
-    };
-
-    fetchCertificates();
-  }, []);
 
   // Cerrar con Escape y bloquear el scroll de fondo mientras el modal está abierto.
   useEffect(() => {
@@ -223,11 +196,13 @@ export function Certificates() {
       onClick={() => setSelected(cert)}
       className="group shrink-0 w-64 text-left bg-card border border-border rounded-xl overflow-hidden hover:border-primary/50 transition-all duration-300 hover:glow-primary"
     >
-      <div className="h-40 overflow-hidden bg-muted">
-        <img
+      <div className="relative h-40 overflow-hidden bg-muted">
+        <RemoteImage
           src={cert.image_url}
           alt={cert.title}
-          className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-300"
+          fill
+          sizes="256px"
+          className="object-cover group-hover:scale-110 transition-transform duration-300"
         />
       </div>
 

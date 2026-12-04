@@ -1,10 +1,11 @@
 "use client";
 
-import { supabase } from "@/lib/supabaseClient";
+import type { Technology } from "@/lib/portfolioData";
 import { AnimatePresence, motion, useInView } from "framer-motion";
 import { Info, X } from "lucide-react";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Portal } from "./portal";
+import { RemoteImage } from "./remote-image";
 
 const categories = [
   { id: "frontend", label: "Frontend" },
@@ -12,14 +13,6 @@ const categories = [
   { id: "database", label: "Bases de Datos" },
   { id: "tools", label: "Herramientas" },
 ];
-
-interface Technology {
-  id: number;
-  name: string;
-  image_url: string;
-  type: string;
-  description: string | null;
-}
 
 // Medidas del globo de descripción
 const POPOVER_MAX_WIDTH = 320;
@@ -37,35 +30,18 @@ interface PopoverPosition {
   arrowLeft: number;
 }
 
-export function Technologies() {
+// Las tecnologías llegan ya cargadas desde el servidor (app/page.tsx)
+export function Technologies({ technologies }: { technologies: Technology[] }) {
   const ref = useRef(null);
   const isInView = useInView(ref, {
     once: true,
     margin: "-100px",
   });
 
-  const [technologies, setTechnologies] = useState<Technology[]>([]);
   const [selectedId, setSelectedId] = useState<number | null>(null);
   const [position, setPosition] = useState<PopoverPosition | null>(null);
   const anchorRef = useRef<HTMLButtonElement | null>(null);
   const popoverRef = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    const fetchTechnologies = async () => {
-      const { data, error } = await supabase
-        .from("technologies")
-        .select("*")
-        .order("created_at", { ascending: false });
-
-      if (error) {
-        console.log(error);
-      } else {
-        setTechnologies(data || []);
-      }
-    };
-
-    fetchTechnologies();
-  }, []);
 
   const close = useCallback(() => {
     setSelectedId(null);
@@ -216,9 +192,11 @@ export function Technologies() {
                               : "border-border hover:border-primary/50"
                           }`}
                         >
-                          <img
+                          <RemoteImage
                             src={tech.image_url}
                             alt={tech.name}
+                            width={48}
+                            height={48}
                             className="w-12 h-12 object-contain"
                           />
 
@@ -274,9 +252,11 @@ export function Technologies() {
               />
 
               <div className="flex gap-3 items-start">
-                <img
+                <RemoteImage
                   src={selected.image_url}
                   alt=""
+                  width={40}
+                  height={40}
                   className="w-10 h-10 object-contain shrink-0"
                 />
                 <div className="pr-6 min-w-0">

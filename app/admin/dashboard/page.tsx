@@ -1,5 +1,6 @@
 "use client";
 //admin/dashboard/page.tsx
+import { refreshPortfolio } from "@/app/actions/revalidate";
 import {
   buildStorageFileName,
   getProjectImages,
@@ -156,6 +157,20 @@ export default function AdminDashboardPage() {
   const cvUrl = supabase.storage.from("cv").getPublicUrl("curriculum.pdf").data.publicUrl;
 
 //************************************************************************* */
+// El sitio público se sirve desde caché: después de cada cambio se le pide al
+// servidor que la renueve, así el cambio se ve enseguida en el portfolio.
+const refreshSite = async () => {
+  try {
+    const { data } = await supabase.auth.getSession();
+    const result = await refreshPortfolio(data.session?.access_token ?? "");
+    if (!result.ok) {
+      console.warn("No se pudo actualizar la caché del sitio público");
+    }
+  } catch (error) {
+    console.warn("No se pudo actualizar la caché del sitio público:", error);
+  }
+};
+
 const fetchProjects = async () => {
   const { data, error } = await supabase
     .from("projects")
@@ -371,6 +386,7 @@ const handleSubmit = async (e: React.FormEvent) => {
 
     alert(editingProject ? "Proyecto actualizado" : "Proyecto creado 🚀");
     resetProjectForm();
+    await refreshSite();
     await fetchProjects();
   } catch (err) {
     console.log(err);
@@ -441,6 +457,7 @@ const handleSubmitTechnology = async (e: React.FormEvent) => {
         setFormDataTech(initial2FormData);
         setImageFileTech(null); setFileInputResetTech((n) => n + 1);
 
+        await refreshSite();
         await fetchTechnologies();
       }
 
@@ -488,6 +505,7 @@ const handleSubmitTechnology = async (e: React.FormEvent) => {
       setFormDataTech(initial2FormData);
       setImageFileTech(null); setFileInputResetTech((n) => n + 1);
 
+      await refreshSite();
       await fetchTechnologies();
     }
   } catch (error) {
@@ -556,6 +574,7 @@ const handleSubmitCertificate = async (e: React.FormEvent) => {
         setFormDataCert(initial3FormData);
         setImageFileCert(null); setFileInputResetCert((n) => n + 1);
 
+        await refreshSite();
         await fetchCertificates();
       }
 
@@ -606,6 +625,7 @@ const handleSubmitCertificate = async (e: React.FormEvent) => {
       setFormDataCert(initial3FormData);
       setImageFileCert(null); setFileInputResetCert((n) => n + 1);
 
+      await refreshSite();
       await fetchCertificates();
     }
   } catch (error) {
@@ -673,6 +693,7 @@ const handleDelete = async (project: Project) => {
 
   if (editingProject?.id === project.id) resetProjectForm();
   alert("Proyecto eliminado");
+  await refreshSite();
   await fetchProjects();
 };
 
@@ -696,6 +717,7 @@ const handleDeleteTechnology = async (tech: Technology) => {
     alert("Error eliminando");
   } else {
     alert("Tecnología eliminada");
+    await refreshSite();
     await fetchTechnologies();
   }
 };
@@ -719,6 +741,7 @@ const handleDeleteCertificate = async (cert: Certificate) => {
     alert("Error eliminando");
   } else {
     alert("Certificado eliminado");
+    await refreshSite();
     await fetchCertificates();
   }
 };
